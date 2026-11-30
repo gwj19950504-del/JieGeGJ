@@ -60,7 +60,7 @@
     .warn { color: #9a5b00; background: #fff7e6; border: 1px solid #ffe0a3; padding: 12px; border-radius: 12px; line-height: 1.7; margin-bottom: 16px; }
     .image-copy-panel { margin: 0 0 16px; padding: 14px; border: 1px solid #e6e8eb; border-radius: 14px; background: #fff; }
     #copyFullBoardImage { margin-top: 0; }
-    #copyFullBoardImage:disabled { cursor: not-allowed; opacity: .55; }
+    #copyFullBoardImage:disabled, #printLayout:disabled { cursor: not-allowed; opacity: .55; }
     #copyFullBoardStatus { margin-top: 8px; color: #555; font-size: 13px; line-height: 1.55; }
     .boards { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
     .boardBox { background: #fff; border: 1px solid #e5e8eb; border-radius: 16px; padding: 14px; page-break-inside: avoid; }
@@ -553,7 +553,7 @@
 
     <div class="grid">
       <div class="card inputCard">
-        <label>所需规格 + 数量</label>
+        <label for="input">所需规格 + 数量</label>
         <textarea id="input">318*771=20
 318*762=5
 248*248=18
@@ -562,29 +562,29 @@
 
         <div class="row">
           <div>
-            <label>整板宽 mm</label>
+            <label for="boardW">整板宽 mm</label>
             <input id="boardW" type="number" value="1220" />
           </div>
           <div>
-            <label>整板高 mm</label>
+            <label for="boardH">整板高 mm</label>
             <input id="boardH" type="number" value="2440" />
           </div>
         </div>
 
-        <label>是否允许旋转排版</label>
+        <label for="rotate">是否允许旋转排版</label>
         <select id="rotate">
           <option value="yes" selected>允许旋转</option>
           <option value="no">不允许旋转 / 保持纹理方向</option>
         </select>
 
-        <label>锯缝 / 损耗间距 mm</label>
+        <label for="gap">锯缝 / 损耗间距 mm</label>
         <input id="gap" type="number" value="0" min="0" />
         <div class="small">实际开料建议填 2–5mm。填 0 代表理论排版，不计算锯缝。</div>
 
         <button onclick="run()">开始计算</button>
         <div class="btnRow">
           <button class="secondary" onclick="clearInput()">清空输入</button>
-          <button class="secondary" onclick="window.print()">打印 / 导出PDF</button>
+          <button class="secondary" id="printLayout" type="button" disabled>打印 / 导出PDF</button>
         </div>
         <div id="err" class="error"></div>
 
@@ -832,6 +832,26 @@ function preventNumberInputWheelChange() {
 
 preventNumberInputWheelChange();
 run();
+</script>
+<script>
+(() => {
+  const printButton = document.getElementById('printLayout');
+  const boards = document.getElementById('boards');
+  const summary = document.getElementById('summary');
+  const hasDrawing = () => Boolean(boards.querySelector('.boardBox svg'));
+  const syncPrint = () => { printButton.disabled = !hasDrawing(); };
+  const invalidate = () => {
+    printButton.disabled = true;
+    if (boards.firstChild) boards.replaceChildren();
+    if (summary.firstChild) summary.replaceChildren();
+  };
+  const inputs = document.querySelector('.inputCard');
+  inputs.addEventListener('input', invalidate);
+  inputs.addEventListener('change', invalidate);
+  printButton.addEventListener('click', () => { if (hasDrawing()) window.print(); });
+  new MutationObserver(syncPrint).observe(boards, {childList: true});
+  syncPrint();
+})();
 </script>
 <script src="mm-watermark.js?v=20261107-3"></script>
 <script src="full-board-cut-copy.js?v=20261107-3"></script>

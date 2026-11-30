@@ -290,11 +290,23 @@
     window.addEventListener('resize',fit);
     // Refit wrapped text when the host iframe first opens or its width changes.
     let editorWidth = 0;
+    // Applying dimensions during ResizeObserver delivery can re-enter WebKit's
+    // layout cycle. Coalesce resize-only work into the next animation frame.
+    let layoutFrame = 0, notesNeedFit = false;
+    function queueLayoutFit(refitNotes = false) {
+        notesNeedFit = notesNeedFit || refitNotes;
+        if (layoutFrame) return;
+        layoutFrame = requestAnimationFrame(() => {
+            layoutFrame = 0;
+            if (notesNeedFit) { notesNeedFit = false; fitNotes($('editor')); }
+            fit();
+        });
+    }
     new ResizeObserver(([entry]) => {
         const width = entry.contentRect.width;
         if (width > 0 && width !== editorWidth) {
             editorWidth = width;
-            fitNotes($('editor'));
+            queueLayoutFit(true);
         }
     }).observe($('editor'));
     let cellProduct=null;
@@ -309,7 +321,8 @@
         const cell=e.target.closest('[data-photo-index]');if(!cell)return;e.preventDefault();
         if(type==='drop')readPhoto(e.dataTransfer.files[0],activeProducts()[+cell.dataset.photoIndex]);
     });
-    new ResizeObserver(fit).observe($('paper'));
+    const previewSizeObserver = new ResizeObserver(() => queueLayoutFit());
+    previewSizeObserver.observe($('paper'));
     $('print').onclick=()=>{if(validForExport())window.print();};
     async function copyQuoteImage(internal) {
         if(!validForExport())return;
@@ -346,7 +359,7 @@
         currentBlobUrl = '';
     });
     $('closeSave').onclick=()=>$('saveDialog').close();
-    new ResizeObserver(fit).observe($('preview'));
+    previewSizeObserver.observe($('preview'));
     window.QuoteRestoreUI.init({
         applyState(restored) {
             beforeRestore = {state, dirty};

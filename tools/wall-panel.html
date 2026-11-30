@@ -1097,8 +1097,8 @@
     <main>
       <div class="toolbar">
         <div class="left">
-          <button class="primary" id="exportSvg" type="button">导出 SVG</button>
-          <button id="exportPng" type="button">导出 PNG</button>
+          <button class="primary" id="exportSvg" type="button" disabled>导出 SVG</button>
+          <button id="exportPng" type="button" disabled>导出 PNG</button>
         </div>
         <div class="right">
           <button id="loadExample" type="button">载入两面墙示例</button>
@@ -1947,9 +1947,10 @@
         return;
       }
       const layouts = walls.map((wall) => ({ wall, data: layout(wall) }));
-      const layoutError = layouts.some(item => item.data.error);
-      els.exportSvg.disabled = layoutError;
-      els.exportPng.disabled = layoutError;
+      // The shared drawing includes every wall, including unfinished placeholder rows.
+      const canExport = layouts.length > 0 && layouts.every(({data}) => !data.incomplete && !data.error && data.panels.length > 0);
+      els.exportSvg.disabled = !canExport;
+      els.exportPng.disabled = !canExport;
       const noHole = els.noHole.checked;
       els.holeD.disabled = noHole;
       els.holeInset.disabled = noHole;
@@ -2299,6 +2300,7 @@
     }
 
     function exportSvg() {
+      if (els.exportSvg.disabled) return;
       const name = currentWall().name.replace(/[^\w\u4e00-\u9fa5-]+/g, "-");
       const url = svgBlobUrl();
       download(`panel-layout-${name}.svg`, url);
@@ -2306,12 +2308,15 @@
     }
 
     function exportPng() {
+      if (els.exportPng.disabled) return;
+      const width = els.drawing.width.baseVal.value;
+      const height = els.drawing.height.baseVal.value;
       const url = svgBlobUrl();
       const img = new Image();
       img.onload = () => {
         const canvas = document.createElement("canvas");
-        canvas.width = els.drawing.width.baseVal.value;
-        canvas.height = els.drawing.height.baseVal.value;
+        canvas.width = width;
+        canvas.height = height;
         const ctx = canvas.getContext("2d");
         ctx.drawImage(img, 0, 0);
         URL.revokeObjectURL(url);

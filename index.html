@@ -296,7 +296,7 @@
 <body class="apple-shell">
   <div class="app">
     <aside class="sidebar">
-      <div class="brand" title="v2026.11.27.4"><div class="brand-symbol" aria-hidden="true">杰</div><h1>杰哥工具</h1><small class="brand-version">5.1 · 苹果风版</small><span class="build-version">v2026.11.27.4</span></div>
+      <div class="brand" title="v2026.11.30.1"><div class="brand-symbol" aria-hidden="true">杰</div><h1>杰哥工具</h1><small class="brand-version">5.1 · 苹果风版</small><span class="build-version">v2026.11.30.1</span></div>
       <nav class="nav" id="toolNav" aria-label="工具列表"></nav>
       <div class="sidebar-footer">日常开单工作台<br><span>开单 · 查价 · 排版</span></div>
     </aside>
@@ -395,12 +395,29 @@
     }
 
     const toolPaths = {"order-template":"tools/order-template.html","quote-generator":"tools/quote-generator.html","quick-price":"tools/quick-price.html","report-template":"tools/report-template.html","hole-1200":"tools/hole-1200.html","freight-gold":"tools/freight-gold.html","ningbo-weight":"tools/ningbo-weight.html","full-board-cut":"tools/full-board-cut.html","wall-panel":"tools/wall-panel.html","brick-layout":"tools/brick-layout.html","invoice-application":"tools/invoice-application.html","table-quote":"tools/table-quote.html"};
-    const toolPageVersion = '20261127-4';
+    const toolPageVersion = '20261130-1';
     const nav = document.getElementById('toolNav');
     const frameWrap = document.getElementById('frameWrap');
     const loading = document.getElementById('loading');
     const frames = {};
     let activeId = '';
+    // Only scroll the horizontal tool strip; never move the iframe or focus.
+    function revealNavSelection() {
+      if (nav.scrollWidth <= nav.clientWidth) return;
+      const selected = nav.querySelector('.active');
+      if (!selected) return;
+      const tab = selected.getBoundingClientRect(), strip = nav.getBoundingClientRect();
+      if (tab.left < strip.left) nav.scrollLeft += tab.left - strip.left;
+      else if (tab.right > strip.right) nav.scrollLeft += tab.right - strip.right;
+    }
+    let navWidth = nav.clientWidth;
+    function onNavResize() {
+      if (nav.clientWidth === navWidth) return;
+      navWidth = nav.clientWidth;
+      requestAnimationFrame(revealNavSelection);
+    }
+    if (window.ResizeObserver) new ResizeObserver(onNavResize).observe(nav);
+    else window.addEventListener('resize', onNavResize);
 
     function esc(value) {
       return String(value).replace(/[&<>"']/g, function (ch) {
@@ -435,11 +452,13 @@
 
     function activate(id) {
       const tool = tools.find(function (item) { return item.id === id; }) || tools[0];
-      if (!tool || activeId === tool.id) return;
+      if (!tool) return;
+      const alreadyActive = activeId === tool.id;
       activeId = tool.id;
       nav.querySelectorAll('.tool-button').forEach(function (button) {
         button.classList.toggle('active', button.dataset.tool === tool.id);
       });
+      if (alreadyActive) { revealNavSelection(); return; }
       Object.keys(frames).forEach(function (frameId) {
         frames[frameId].classList.toggle('hidden', frameId !== tool.id);
       });
