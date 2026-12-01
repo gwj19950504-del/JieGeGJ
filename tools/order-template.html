@@ -3000,7 +3000,8 @@
                 <label class="field-label" for="crateFee" id="crateFeeLabel">木箱费</label>
                 <label class="inline-field-check hidden" id="meililaiManualPackagingWrap"><input id="meililaiManualPackaging" type="checkbox">手动填写</label>
               </div>
-              <input id="crateFee" type="number" min="0" step="0.01" inputmode="decimal" placeholder="200">
+              <input id="crateFee" type="number" min="0" step="0.01" inputmode="decimal" placeholder="200" aria-describedby="ningboPackagingHint">
+              <p class="hint hidden" id="ningboPackagingHint"></p>
             </div>
             <div class="tax-field">
               <div>
@@ -3201,6 +3202,7 @@
   <script src="best-rates.js?v=20261008-1"></script>
   <script src="freight-gold-core.js?v=20261030-1"></script>
   <script src="ningbo-freight-core.js?v=20261116-1"></script>
+  <script src="ningbo-order-packaging.js?v=20261201-4"></script>
   <script>
     const productData = window.JieGeProductData;
     const specs = productData.liujinSpecs;
@@ -3384,6 +3386,7 @@
       crateFeeWrap: document.querySelector("#crateFeeWrap"),
       crateFee: document.querySelector("#crateFee"),
       crateFeeLabel: document.querySelector("#crateFeeLabel"),
+      ningboPackagingHint: document.querySelector("#ningboPackagingHint"),
       meililaiManualPackagingWrap: document.querySelector("#meililaiManualPackagingWrap"),
       meililaiManualPackaging: document.querySelector("#meililaiManualPackaging"),
       taxAmount: document.querySelector("#taxAmount"),
@@ -4461,30 +4464,6 @@
       calculate();
     }
 
-    function clearOtherProductsForWarehouseChange() {
-      setOtherProductCount(1);
-      els.otherAdditionalProducts.innerHTML = "";
-      const row = otherRows()[0];
-      [row.productName, row.specText, row.qty, row.sqmPrice, row.unitPrice].forEach((input) => {
-        input.value = "";
-        delete input.dataset.autoPrice;
-        delete input.dataset.manualOverride;
-      });
-      row.matchTools?.classList.add("hidden");
-      if (row.matchTools) delete row.matchTools.dataset.product;
-      row.suggestions?.classList.add("hidden");
-      if (row.suggestions) row.suggestions.innerHTML = "";
-      row.catalogNote?.classList.add("hidden");
-      if (row.catalogNote) row.catalogNote.textContent = "";
-      if (row.printAddon) row.printAddon.checked = false;
-      if (row.uvAddon) row.uvAddon.checked = false;
-      if (row.metalAddon) row.metalAddon.checked = false;
-      els.otherDetail.value = "";
-      els.otherMaterialAmount.value = "";
-      els.otherDb.value = "";
-      resetMeililaiFees();
-    }
-
     function concreteProductCardMarkup(index) {
       return `
         <div class="product-card product-tone-${index}" data-concrete-product-row="${index}">
@@ -4582,6 +4561,7 @@
               syncNingboProductRow(row, true, false);
             }
             if (input === row.specText) {
+              delete row.specText.dataset.catalogSpec;
               syncNingboSpecSelect(row);
               syncNingboProductPrice(row);
             }
@@ -4855,10 +4835,13 @@
       });
     }
 
-    function selectedRemarks() {
+    function selectedRemarks(packaging = null) {
       syncCoatingRemarks();
       const presets = Array.from(document.querySelectorAll(".remarkPreset:checked"))
         .filter((item) => isRemarkPresetAvailable(item.value))
+        .filter((item) => !(item.value === "修补剂随货发，谢谢！"
+          && packaging?.packageType === "plywood"
+          && els.crateFee.dataset.ningboPackagingImported !== "1"))
         .map((item) => item.value);
       const custom = els.remarkCustom.value.trim();
       const presetTail = custom.startsWith('【按定制色-擂饭生产】')
@@ -4910,6 +4893,104 @@
 
     function ningboWeightProfile(productName, specText) {
       return productData.findNingboWeightProfile(productName, specText);
+    }
+
+    function ningboPackagingRows() {
+      return otherRows().map((row) => {
+        const quantity = Number(row.qty.value);
+        return {
+          productName: row.productName.value.trim(),
+          specText: row.specText.value.trim(),
+          quantity,
+          quantityText: row.qty.value.trim(),
+          quantityValid: row.qty.value.trim() !== "" && row.qty.validity.valid
+            && Number.isSafeInteger(quantity) && quantity > 0,
+          hasInput: Boolean(row.productName.value.trim() || row.specText.value.trim()
+            || row.qty.value.trim() || row.sqmPrice.value.trim() || row.unitPrice.value.trim()),
+          catalogMatched: Boolean(findNingboProduct(row.productName.value, false)),
+          printSelected: Boolean(row.printAddon?.checked)
+        };
+      });
+    }
+
+    function ningboPackagingCalculation() {
+      if (!isNingboWarehouseActive()) return null;
+      const rows = ningboPackagingRows();
+      const catalogNames = ningboProductCatalog.map((item) => item.name);
+      const result = window.NingboOrderPackaging.analyze(rows, catalogNames);
+      if (els.otherDetail.value.trim() && result?.recognized) {
+        return {
+          ...result,
+          fee: null,
+          feeName: "",
+          packageType: "",
+          warning: "已填写完整明细兜底，未自动套用包装费；请按实际货物明细人工确认。"
+        };
+      }
+      return result;
+    }
+
+    function ningboFreightPackageMatches(packaging, calculation) {
+      const crateType = String(calculation?.crate?.type || "");
+      if (packaging.packageType === "roll") return Boolean(calculation?.rollPacking) && crateType === "卷桶木箱";
+      if (packaging.packageType === "plywood") return crateType.includes("夹板");
+      if (packaging.packageType === "small-crate") return crateType === "小木箱";
+      if (packaging.packageType === "large-crate") return crateType === "大木箱";
+      return false;
+    }
+
+    function syncNingboPackagingUi(packaging) {
+      const fee = els.crateFee;
+      const hint = els.ningboPackagingHint;
+      if (!isNingboWarehouseActive()) {
+        hint.classList.add("hidden");
+        if (fee.dataset.ningboPackagingAutoValue && fee.dataset.ningboPackagingManual !== "1"
+          && fee.value === fee.dataset.ningboPackagingAutoValue) fee.value = "";
+        delete fee.dataset.ningboPackagingAutoValue;
+        if (!isMeililaiWarehouseActive()) els.crateFeeLabel.textContent = "木箱费";
+        return;
+      }
+
+      fee.readOnly = false;
+      if (fee.dataset.ningboPackagingImported === "1") {
+        delete fee.dataset.ningboPackagingAutoValue;
+        els.crateFeeLabel.textContent = fee.dataset.ningboPackagingImportedLabel || "木箱费";
+        hint.textContent = "旧单费用已保留，未自动套用新包装费；需要按新规则时请清空金额。原单没有包装费且此处为空时，可先填0再清空以启用自动匹配。";
+        hint.classList.remove("hidden");
+        return;
+      }
+
+      const manual = fee.dataset.ningboPackagingManual === "1";
+      if (manual) {
+        els.crateFeeLabel.textContent = packaging?.packageType && !packaging.warning
+          ? `${packaging.feeName}（手填）` : "包装费（手填）";
+      } else if (packaging?.fee !== null && packaging?.fee !== undefined && !packaging.warning) {
+        const autoValue = money(packaging.fee);
+        fee.value = autoValue;
+        fee.dataset.ningboPackagingAutoValue = autoValue;
+        els.crateFeeLabel.textContent = packaging.feeName;
+      } else {
+        if (fee.dataset.ningboPackagingAutoValue && fee.value === fee.dataset.ningboPackagingAutoValue) fee.value = "";
+        delete fee.dataset.ningboPackagingAutoValue;
+        els.crateFeeLabel.textContent = "木箱费";
+      }
+
+      if (packaging?.packageType === "plywood" && !packaging.warning) {
+        // The next calculation restores availability from the active warehouse. Keep the user's check state.
+        const repairNote = document.querySelector('.remarkPreset[value="修补剂随货发，谢谢！"]');
+        repairNote.disabled = true;
+        repairNote.closest('label').classList.add('hidden');
+        hint.textContent = "夹板包装，不配修补料色。自动金额可直接修改；清空后恢复自动金额。";
+        hint.classList.remove("hidden");
+      } else if (packaging?.warning) {
+        hint.textContent = `${packaging.warning} 可手动填写包装费；清空后恢复自动匹配。`;
+        hint.classList.remove("hidden");
+      } else if (packaging?.fee !== null && packaging?.fee !== undefined) {
+        hint.textContent = "按宁波3D包装规则自动填写；可直接修改金额，清空后恢复自动金额。";
+        hint.classList.remove("hidden");
+      } else {
+        hint.classList.add("hidden");
+      }
     }
 
     function ningboRequiresFinishChoice(productName, specText) {
@@ -5335,6 +5416,8 @@
       const catalog = [...activeCatalogProducts()].sort((a, b) => normalizeLookupText(b.name).length - normalizeLookupText(a.name).length);
       const exact = catalog.find((item) => catalogProductTerms(item).some((term) => normalizeLookupText(term) === keyword));
       if (exact || !allowPartial) return exact || null;
+      // The brick print family has no single colour/price. Never substitute the plain large fire-finish board.
+      if (isNingboWarehouseActive() && window.NingboOrderPackaging.isFireBrickAlias(value)) return null;
       const matched = uniqueNingboProducts(catalog.filter((item) => {
         return catalogProductTerms(item).some((term) => {
           const name = normalizeLookupText(term);
@@ -5537,6 +5620,7 @@
       row.specText.value = isMeililaiWarehouseActive()
         ? (row.specSelect.selectedOptions?.[0]?.dataset.spec || "")
         : row.specSelect.value;
+      row.specText.dataset.catalogSpec = row.specText.value;
     }
 
     function syncNingboSpecSelect(row) {
@@ -5560,6 +5644,12 @@
       row.productName.placeholder = isMeililai
         ? "例如 榉木板 / 阡陌石 / 辰美小星月"
         : (isNingboWarehouseActive() ? "例如 20圆柱（3D圆柱黄）" : "例如 产品名称");
+      const brickFamily = isNingboWarehouseActive() && window.NingboOrderPackaging.isFireBrickAlias(row.productName.value);
+      if (brickFamily && (!row.specText.value.trim() || row.specText.dataset.catalogSpec === row.specText.value)) {
+        row.specText.value = "1200*600mm";
+        row.specText.dataset.catalogSpec = row.specText.value;
+        syncNingboSpecSelect(row);
+      }
       const product = findNingboProduct(row.productName.value, allowPartial);
       const showTools = isCatalogWarehouseActive() && Boolean(product);
       row.matchTools?.classList.toggle("hidden", !showTools);
@@ -5571,7 +5661,8 @@
           if (row.matchTools) delete row.matchTools.dataset.product;
           [row.printAddon, row.uvAddon, row.metalAddon].forEach((input) => { if (input) input.checked = false; });
           if (row.catalogNote && row.productName.value.trim()) {
-            row.catalogNote.textContent = "未匹配到价格表产品，请人工核对规格并填写单价，不能沿用上一款自动价。";
+            row.catalogNote.textContent = brickFamily ? "火烧面砖纹仅有1200×600mm。请选择具体颜色带出目录价，也可手填单价。"
+              : "未匹配到价格表产品，请人工核对规格并填写单价，不能沿用上一款自动价。";
             row.catalogNote.classList.remove("hidden");
           }
         }
@@ -5696,9 +5787,14 @@
       return result ? { ...result, warnings } : null;
     }
 
-    function ningboFreightQuestionText() {
+    function ningboFreightQuestionText(packaging) {
       const address = els.receiverAddress.value.trim();
       const calc = ningboFreightCalculation();
+      if (packaging?.recognized && (packaging.warning || !ningboFreightPackageMatches(packaging, calc))) {
+        const retained = els.crateFee.dataset.ningboPackagingImported === '1';
+        const details = retained ? {warning:'旧单包装费已保留，请核实原包装方式。'} : packaging;
+        return window.NingboOrderPackaging.manualFreightQuestion(address, ningboPackagingRows(), details);
+      }
       if (!calc) return "请选择宁波产品、规格并填写数量和地址。";
       if (calc.manual) {
         return [
@@ -6299,6 +6395,7 @@
       syncRepairAgentUi(warehouse);
 
       const built = isCustom ? buildCustom() : (isCement ? buildCement() : (isConcrete ? buildSongnuo() : ((isLiujin || isSandstone) ? buildLiujin() : buildOther())));
+      const ningboPackaging = ningboPackagingCalculation();
       const rawAddress = els.receiverAddress.value.trim();
       const supportedBoard = isLiujin || isSandstone;
       const quantitiesValid = !supportedBoard || liujinRows().every(row => row.qty.validity.valid);
@@ -6306,6 +6403,7 @@
       syncBestFreightAmount(bestQuote, quantitiesValid);
       syncLeifanPromotion(built, isSandstone, quantitiesValid);
       syncMeililaiPackagingUi(built.packaging);
+      syncNingboPackagingUi(ningboPackaging);
       const processingFee = numberValue(els.processingFee);
       const promotionFee = numberValue(els.promotionFee);
       const manualMeililaiPackaging = isMeililaiWarehouseActive() && els.meililaiManualPackaging.checked;
@@ -6348,14 +6446,18 @@
       const orderWeightPart = hideOrderShippingSummary
         ? ""
         : ((isCustom || hidesWeightPackage(warehouse)) ? "" : [built.weightLine, freightPackageQuestionLine(built.packageLine), dbLine].filter(Boolean).join("\n"));
-      const remark = selectedRemarks();
+      const remark = selectedRemarks(ningboPackaging);
       const freightLine = freightText();
       const deliveryPart = (freightLine === "工厂自提" || freightLine === "运费：工厂自提")
         ? (isCement || isCustom ? "运费：工厂自提" : "工厂自提")
         : `${freightLine}  送货`;
       const crateName = isMeililaiWarehouseActive()
         ? (manualMeililaiPackaging ? "包装费" : (built.packaging?.name || "包装费"))
-        : "木箱费";
+        : (isNingboWarehouseActive()
+          ? (els.crateFee.dataset.ningboPackagingImported === "1"
+            ? (els.crateFee.dataset.ningboPackagingImportedLabel || "木箱费")
+            : (ningboPackaging?.feeName || "木箱费"))
+          : "木箱费");
       const cratePart = !isCustom && crateFee > 0 ? `，${crateName}${money(crateFee)}` : "";
       const receiverInfo = receiverLine(rawName, rawPhone, rawAddress);
       const receiverPart = receiverInfo ? `${xCode}-${receiverInfo}` : xCode;
@@ -6382,7 +6484,7 @@
           warehouse === "浙江仓" && built.db > 0 ? `DB：${money(built.db)}` : ""
         ].filter(Boolean)
       ].join("\n");
-      const ningboFreightQuestion = isNingboWarehouseActive() ? ningboFreightQuestionText() : "";
+      const ningboFreightQuestion = isNingboWarehouseActive() ? ningboFreightQuestionText(ningboPackaging) : "";
       const cementFreight = isCementWarehouse() ? cementFreightQuestion() : null;
       const showFreightQuestion = warehouse === "浙江仓" || isNingboWarehouseActive() || isCementWarehouse();
       els.freightQuestionWrap.classList.toggle("hidden", !showFreightQuestion);
@@ -6417,7 +6519,7 @@
           : "美利来底价与快速查价共用同一份价格表；打印另加10元/平。合计1–4片自动计算包装费，合计5片及以上免包装费；自定义费用会写入明细并扣入KD。";
         els.formNotice.className = "notice";
       } else if (isNingboWarehouseActive()) {
-        els.formNotice.textContent = "宁波仓按匹配规格计算材料费；KD 会扣除材料费、木箱费、加工费、税金、扣点和代付运费；不写 DB，运费询价在下方单独生成。";
+        els.formNotice.textContent = "宁波仓按匹配规格计算材料费；KD 会扣除材料费、包装费、加工费、税金、扣点和代付运费；不写 DB，运费询价在下方单独生成。";
         els.formNotice.className = "notice";
       } else if (currentFreightPay() === "代付" && freightAmount > 0) {
         els.formNotice.textContent = `KD 已扣除附加工艺 ${money(extraAmount)}、代付运费 ${money(freightAmount)}、税金 ${money(taxAmount)} 和扣点 ${money(paymentDeduction)}。到付运费不会从 KD 中扣除。`;
@@ -6478,7 +6580,11 @@
     }
 
     function clearOrderAutoAmounts(keepLeifanDraft = false) {
-      if (!keepLeifanDraft) leifanReturnDraft = null;
+      if (!keepLeifanDraft) {
+        leifanReturnDraft = null;
+        orderScopes.clear();
+        restoreOrderScope(blankOrderScope);
+      }
       if (els.freightAmount.dataset.bestFreightFill === 'auto') els.freightAmount.value = '';
       delete els.freightAmount.dataset.bestFreightFill;
       delete els.promotionFee.dataset.leifanFee;
@@ -6559,6 +6665,7 @@
       els.waterproofCoating.checked = false;
       els.wearCoating.checked = false;
       resetDefaultRemarks();
+      activeOrderScope = orderScopeKey();
       calculate();
     }
 
@@ -6607,6 +6714,7 @@
       els.waterproofCoating.checked = false;
       els.wearCoating.checked = false;
       resetDefaultRemarks();
+      activeOrderScope = orderScopeKey();
       calculate();
     }
 
@@ -6680,6 +6788,7 @@
       setPaymentChoice("ZMM农行", "xhs-zmm");
       els.remarkCustom.value = "【急用已和张总确认6.15日发出】【按定制打样的款式生产，样品寄回工厂】1200*600*10mm=85片，客户要求高，要求颜色和样品一样，厚度一致，边角做好防护，出货前需对比样品拍照，谢谢！";
       resetDefaultRemarks();
+      activeOrderScope = orderScopeKey();
       calculate();
     }
 
@@ -6789,6 +6898,7 @@
       renderLogistics();
       renderAdditionalProducts();
       applyDefaultSqmPrice(els.specSelect, els.sqmPrice, els.productName);
+      activeOrderScope = orderScopeKey();
       resetCustomOrder();
       calculate();
       els.receiverRaw.focus();
@@ -6819,65 +6929,92 @@
     clearPaymentChoice();
     calculate();
 
-    let previousWarehouseGroup = currentWarehouseGroup();
-    document.querySelectorAll("input[name='warehouse']").forEach((input) => {
-      input.addEventListener("change", () => {
-        const nextWarehouseGroup = currentWarehouseGroup();
-        if (nextWarehouseGroup !== "浙江仓") leaveLeifanPreset(true);
-        if (nextWarehouseGroup !== "浙江仓") clearLiujinEngravingRows();
-        const catalogWarehouses = ["宁波仓", "美利来"];
-        if (nextWarehouseGroup !== previousWarehouseGroup
-          && (catalogWarehouses.includes(previousWarehouseGroup) || catalogWarehouses.includes(nextWarehouseGroup))) {
-          clearOtherProductsForWarehouseChange();
+    // These fields belong to a shipment, not to the shared recipient/payment header.
+    // Dynamic row nodes keep their event listeners; their mutable values are saved separately.
+    const scopeSelectors = "input:is([name=warehouse],[name=cementWarehouse],[name=concreteWarehouse],[name=category])";
+    const scopeContainers = [els.additionalProducts, els.otherAdditionalProducts, els.cementAdditionalProducts,
+      els.concreteAdditionalProducts, els.concretePromoRows, els.meililaiFeeRows, els.customFeeRows];
+    const scopeFields = ":is(#liujinFields,#otherFields,#customFields,#customWarehousePanel,#songnuoFields,#cementFields,#zhejiangAccessorySection,#orderFeePair,#crateFeeWrap) :is(input,select,textarea), #freightAmount, [name=freightPay], #orderBestDestinationPickup, .remarkPreset, #remarkCustom";
+    function orderScopeKey() {
+      const group = currentWarehouseGroup();
+      const detail = group === '浙江仓' ? currentCategory() : (isCementWarehouse() || isConcreteWarehouse() ? currentWarehouse() : '');
+      return JSON.stringify([group, detail]);
+    }
+    function captureOrderScope() {
+      return {
+        rows: scopeContainers.map(node => [node, Array.from(node.children)]),
+        controls: Array.from(document.querySelectorAll(scopeFields), node => ({
+          node, value:node.value, checked:node.checked, readOnly:node.readOnly, disabled:node.disabled,
+          data:{...node.dataset}, options:node.tagName === 'SELECT' ? node.innerHTML : null
+        })),
+        matches: otherRows().filter(row => row.matchTools).map(row => [row.matchTools, row.matchTools.dataset.product]),
+        logistics: document.querySelector('input[name=logistics]:checked')?.value,
+        manual: manualResultMode ? Array.from(els.result.childNodes, node => node.cloneNode(true)) : null
+      };
+    }
+    function restoreOrderScope(draft) {
+      for (const [node, children] of draft.rows) node.replaceChildren(...children);
+      for (const {node,value,checked,readOnly,disabled,data,options} of draft.controls) {
+        if (options !== null) node.innerHTML = options;
+        if (node.type === 'checkbox' || node.type === 'radio') node.checked = checked;
+        else node.value = value;
+        if (readOnly !== undefined) node.readOnly = readOnly;
+        node.disabled = disabled;
+        for (const key of Object.keys(node.dataset)) delete node.dataset[key];
+        Object.assign(node.dataset,data);
+      }
+      for (const [node,product] of draft.matches) {
+        if (product === undefined) delete node.dataset.product; else node.dataset.product = product;
+      }
+      manualResultMode = draft.manual !== null;
+      if (manualResultMode) els.result.replaceChildren(...draft.manual.map(node => node.cloneNode(true)));
+    }
+    const blankOrderScope = captureOrderScope();
+    const orderScopes = new Map();
+    let activeOrderScope = orderScopeKey();
+    function switchOrderScope(input) {
+      if (leifanReturnDraft) {
+        const requested = input.value;
+        if (input.name === 'category' && requested === leifanReturnDraft.category) {
+          leaveLeifanPreset(); calculate(); return;
         }
-        previousWarehouseGroup = nextWarehouseGroup;
-        if (isCementWarehouse() || isConcreteWarehouse()) {
-          resetDefaultRemarks();
+        leaveLeifanPreset(true);
+        if (input.name === 'category') input.checked = true;
+      }
+      const next = orderScopeKey();
+      if (next === activeOrderScope) return;
+      orderScopes.set(activeOrderScope, captureOrderScope());
+      clearAliasInputs();
+      const draft = orderScopes.get(next);
+      restoreOrderScope(draft || blankOrderScope);
+      activeOrderScope = next;
+      renderLogistics();
+      if (draft) {
+        for (const item of document.querySelectorAll('input[name=logistics]')) item.checked = item.value === draft.logistics;
+      } else {
+        resetDefaultRemarks();
+        if (currentWarehouseGroup() === '浙江仓') {
+          renderSpecOptions();
+          applyDefaultSqmPrice(els.specSelect, els.sqmPrice, els.productName);
         }
-        renderLogistics();
         syncSongnuoHoleUnitPrice(true);
         syncConcreteEdgeUnitPrice(true);
         if (isConcreteWarehouse()) syncConcreteSpecText();
-        syncNingboRows(false);
-        calculate();
+      }
+      otherRows().forEach(hideNingboSuggestions);
+      syncNingboRows(false);
+      calculate();
+    }
+    document.querySelectorAll(scopeSelectors).forEach(input => {
+      input.addEventListener('change', () => switchOrderScope(input));
+      // The preset already selected sandstone, so activating that radio may have no change event.
+      if (input.name === 'category' && input.value === 'sandstone') input.addEventListener('click', () => {
+        if (leifanReturnDraft) switchOrderScope(input);
       });
     });
     document.querySelectorAll("input[name='greenCount']").forEach((input) => input.addEventListener("change", calculate));
     document.querySelectorAll("input[name='xCode']").forEach((input) => input.addEventListener("change", calculate));
 
-    document.querySelectorAll("input[name='cementWarehouse']").forEach((input) => {
-      input.addEventListener("change", () => {
-        renderLogistics();
-        syncSongnuoHoleUnitPrice(true);
-        syncConcreteEdgeUnitPrice(true);
-        calculate();
-      });
-    });
-    document.querySelectorAll("input[name='concreteWarehouse']").forEach((input) => {
-      input.addEventListener("change", () => {
-        renderLogistics();
-        syncSongnuoHoleUnitPrice(true);
-        syncConcreteEdgeUnitPrice(true);
-        syncConcreteExtraOptions();
-        syncConcretePrice();
-        calculate();
-      });
-    });
-    document.querySelectorAll("input[name='category']").forEach((input) => {
-      const changeCategory = () => {
-        if (leaveLeifanPreset()) { calculate(); return; }
-        clearLiujinEngravingRows();
-        renderSpecOptions();
-        applyDefaultSqmPrice(els.specSelect, els.sqmPrice, els.productName);
-        renderAdditionalProducts();
-        calculate();
-      };
-      input.addEventListener("change", changeCategory);
-      // Preset mode already checks sandstone, so choosing ordinary sandstone has no native change event.
-      if (input.value === 'sandstone') input.addEventListener('click', () => {
-        if (leifanReturnDraft) changeCategory();
-      });
-    });
     document.querySelectorAll("input[name='freightPay']").forEach((input) => input.addEventListener("change", calculate));
     document.querySelectorAll("input[name='paymentMethod'], input[name='paymentChannel']").forEach((input) => input.addEventListener("change", syncPaymentFromChoices));
     els.payment.addEventListener("input", () => {
@@ -6944,8 +7081,17 @@
       setRepairAgentExpanded(els.repairAgentToggleButton.getAttribute("aria-expanded") !== "true");
     });
     document.querySelectorAll("input, textarea, select").forEach((input) => {
-      if (input.closest('#orderImportSection')) return;
+      if (input.closest('#orderImportSection') || input.matches(scopeSelectors)) return;
       input.addEventListener("input", () => {
+        if (input === els.crateFee && isNingboWarehouseActive()) {
+          if (input.value.trim() === "") {
+            delete input.dataset.ningboPackagingManual;
+            delete input.dataset.ningboPackagingImported;
+            delete input.dataset.ningboPackagingImportedLabel;
+          } else if (input.dataset.ningboPackagingImported !== "1") {
+            input.dataset.ningboPackagingManual = "1";
+          }
+        }
         if (input === els.freightAmount) {
           if (input.value !== '' || input.validity.badInput) input.dataset.bestFreightFill = 'manual';
           else delete input.dataset.bestFreightFill;
@@ -7050,7 +7196,7 @@
     els.fillNingboBtn.addEventListener("click", fillNingboDemo);
     els.fillSongnuoBtn.addEventListener("click", fillSongnuoDemo);
   </script>
-  <script src="order-import.js?v=20261110-1"></script>
-  <script src="order-import-app.js?v=20261201-3"></script>
+  <script src="order-import.js?v=20261201-4"></script>
+  <script src="order-import-app.js?v=20261201-4"></script>
 </body>
 </html>

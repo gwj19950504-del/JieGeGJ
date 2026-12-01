@@ -315,7 +315,7 @@
     let foundFeeOrProduct = false;
 
     const feeDefinitions = [
-      { key: 'crateFee', names: '木箱费|包装费|包装箱费', display: '木箱/包装费' },
+      { key: 'crateFee', names: '夹板包装费|卷筒包装费|大木箱费|小木箱费|木箱费|包装箱费|包装费', display: '木箱/包装费' },
       { key: 'processingFee', names: '加工费', display: '加工费' },
       { key: 'promotionFee', names: '推广费', display: '推广费' },
       { key: 'taxAmount', names: '税金', display: '税金' },
@@ -335,7 +335,7 @@
       for (const definition of feeDefinitions) {
         const labelPattern = definition.key === 'processingFee'
           ? new RegExp(`^加工费(?:[-－—]([^：:]+?))?\\s*[：:]\\s*(${NUMBER})\\s*元?$`, 'i')
-          : new RegExp(`^(?:${definition.names})\\s*[：:]?\\s*(${NUMBER})\\s*元?$`, 'i');
+          : new RegExp(`^(${definition.names})\\s*[：:]?\\s*(${NUMBER})\\s*元?$`, 'i');
         const feeMatch = readAmountLabel(segment, labelPattern);
         if (!feeMatch) continue;
         matchedFee = true;
@@ -348,7 +348,12 @@
         const amount = parseMoney(feeMatch.raw);
         if (amount === null) addUnique(errors, `${definition.display}金额无效。`);
         else if (definition.key === 'db') state.fees.db = amount;
-        else state.fees[definition.key] = amount;
+        else {
+          state.fees[definition.key] = amount;
+          if (definition.key === 'crateFee' && state.warehouse === '宁波仓' && feeMatch.match[1] !== '木箱费') {
+            state.fees.crateFeeLabel = feeMatch.match[1];
+          }
+        }
         if (definition.key === 'processingFee' && feeMatch.match[1]) {
           state.processingNote = feeMatch.match[1].trim();
         }
@@ -356,7 +361,7 @@
       }
       if (matchedFee) continue;
 
-      const invalidFeeLabel = segment.match(/^(木箱费|包装费|包装箱费|加工费|推广费|税金|扣点|DB)\s*[：:]?/i);
+      const invalidFeeLabel = segment.match(/^(夹板包装费|卷筒包装费|大木箱费|小木箱费|木箱费|包装箱费|包装费|加工费|推广费|税金|扣点|DB)\s*[：:]?/i);
       if (invalidFeeLabel) {
         addUnique(errors, `字段“${invalidFeeLabel[1]}”金额无法识别或为负数。`);
         continue;

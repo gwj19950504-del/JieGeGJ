@@ -32,7 +32,7 @@
       controls: normalControls().map(node => ({ node, value:node.value, checked:node.checked, disabled:node.disabled, readOnly:node.readOnly, options:node.tagName === 'SELECT' ? node.innerHTML : null })),
       datasets: Array.from(document.querySelectorAll('main *')).filter(node => !section.contains(node)).map(node => ({node, data:{...node.dataset}, className:node.getAttribute('class'), hidden:node.hidden})),
       hints: Array.from(document.querySelectorAll('.ningbo-hint, .catalog-product-note, .catalog-spec-label, #formNotice')).map(node=>({node,text:node.textContent})),
-      manual:manualResultMode, result:els.result.innerHTML, previousWarehouse:previousWarehouseGroup, leifanReturnDraft,
+      manual:manualResultMode, result:els.result.innerHTML, scope:activeOrderScope, drafts:new Map(orderScopes), leifanReturnDraft,
       focus:document.activeElement, scrollX:window.scrollX, scrollY:window.scrollY
     };
   }
@@ -46,7 +46,9 @@
       if (saved.readOnly !== undefined) saved.node.readOnly = saved.readOnly;
     });
     snapshot.datasets.forEach(({node,data}) => { Object.keys(node.dataset).forEach(key => delete node.dataset[key]); Object.assign(node.dataset,data); });
-    previousWarehouseGroup = snapshot.previousWarehouse;
+    activeOrderScope = snapshot.scope;
+    orderScopes.clear();
+    snapshot.drafts.forEach((draft,key) => orderScopes.set(key,draft));
     leifanReturnDraft = snapshot.leifanReturnDraft;
     manualResultMode = snapshot.manual;
     calculate();
@@ -110,7 +112,7 @@
     if(plan.group==='水泥板仓库') choose('cementWarehouse',state.warehouse);
     if(plan.group==='自选仓') setValue(els.customWarehouseName,state.warehouse);
     choose('category',['liujin','sandstone','other'].includes(plan.category)?plan.category:'other');
-    previousWarehouseGroup=plan.group;
+    activeOrderScope=orderScopeKey();
     setGreenCount(state.greenCount==='0'?'':state.greenCount);
     setXCode(state.xCode);
     setValue(els.receiverName,state.receiver.name);
@@ -178,6 +180,10 @@
     els.promotionFee.dataset.leifanFee='import';
     els.meililaiManualPackaging.checked=plan.group==='美利来';
     setValue(els.crateFee,state.fees.crateFee || '');
+    if(plan.group==='宁波仓') {
+      els.crateFee.dataset.ningboPackagingImported='1';
+      if(state.fees.crateFeeLabel) els.crateFee.dataset.ningboPackagingImportedLabel=state.fees.crateFeeLabel;
+    }
     setValue(els.totalAmount,state.total);
     clearPaymentChoice();
     // Keep the exact original payment text; choose matching controls only for convenience.
