@@ -3438,6 +3438,7 @@
 
     let manualResultMode = false;
     let renderingResult = false;
+    let leifanReturnDraft = null;
 
     function money(value) {
       const rounded = Math.round((Number(value) || 0) * 100) / 100;
@@ -6433,7 +6434,51 @@
       applyOrderValidation();
     }
 
-    function clearOrderAutoAmounts() {
+    // Only fields the preset takes over belong to its return draft. Receiver, quantity,
+    // order number and total stay live so edits to them are not lost when leaving.
+    function captureLeifanReturnDraft() {
+      const controls = [
+        els.productName, els.specSelect, els.sqmPrice, els.orderBestDestinationPickup,
+        els.freightAmount, els.promotionFee, els.crateFee, els.allocationEnabled,
+        els.allocationText, els.waterproofCoating, els.wearCoating, els.remarkCustom, els.payment,
+        ...document.querySelectorAll("input:is([name=logistics],[name=freightPay],[name=greenCount],[name=xCode],[name=productCount],[name=paymentMethod],[name=paymentChannel]), .remarkPreset")
+      ];
+      return {
+        category: currentCategory(),
+        controls: controls.map(node => ({node, value:node.value, checked:node.checked,
+          readOnly:node.readOnly, disabled:node.disabled, data:{...node.dataset}})),
+        specOptions: Array.from(els.specSelect.options, node => node.cloneNode(true)),
+        extraRows: Array.from(els.additionalProducts.children),
+        manualBody: manualResultMode ? Array.from(els.result.childNodes, node => node.cloneNode(true)) : null
+      };
+    }
+
+    function leaveLeifanPreset(onWarehouseChange = false) {
+      const draft = leifanReturnDraft;
+      if (!draft) return false;
+      leifanReturnDraft = null;
+      clearAliasInputs();
+      if (onWarehouseChange) {
+        document.querySelector(`input[name=category][value="${draft.category}"]`).checked = true;
+      }
+      els.additionalProducts.replaceChildren(...draft.extraRows);
+      els.specSelect.replaceChildren(...draft.specOptions);
+      for (const {node,value,checked,readOnly,disabled,data} of draft.controls) {
+        if (node.type === 'checkbox' || node.type === 'radio') node.checked = checked;
+        else node.value = value;
+        if (readOnly !== undefined) node.readOnly = readOnly;
+        node.disabled = disabled;
+        for (const key of Object.keys(node.dataset)) delete node.dataset[key];
+        Object.assign(node.dataset,data);
+      }
+      const sameCategory = !onWarehouseChange && currentCategory() === draft.category;
+      manualResultMode = sameCategory && draft.manualBody !== null;
+      if (manualResultMode) els.result.replaceChildren(...draft.manualBody.map(node => node.cloneNode(true)));
+      return sameCategory;
+    }
+
+    function clearOrderAutoAmounts(keepLeifanDraft = false) {
+      if (!keepLeifanDraft) leifanReturnDraft = null;
       if (els.freightAmount.dataset.bestFreightFill === 'auto') els.freightAmount.value = '';
       delete els.freightAmount.dataset.bestFreightFill;
       delete els.promotionFee.dataset.leifanFee;
@@ -6444,9 +6489,12 @@
       if (currentWarehouseGroup() !== "浙江仓") return;
       if (liujinRows().slice(1).some(row => row.productName.value.trim() || row.qty.value)
         && !window.confirm('套用擂饭模板会只保留第 1 个产品，继续？')) return;
+      if (!leifanReturnDraft) leifanReturnDraft = captureLeifanReturnDraft();
+      // Keep the original additional rows with their listeners and hand-entered prices intact.
+      els.additionalProducts.replaceChildren();
       clearAliasInputs();
       window.OrderImportApp?.clear();
-      clearOrderAutoAmounts();
+      clearOrderAutoAmounts(true);
       manualResultMode = false;
       document.querySelector("input[name='category'][value='sandstone']").checked = true;
       document.querySelector("input[name='freightPay'][value='到付']").checked = true;
@@ -6457,7 +6505,6 @@
       setGreenCount(4);
       setXCode("LS");
       setProductCount(1);
-      els.additionalProducts.replaceChildren();
       els.productName.value = LEIFAN_STYLE;
       renderSpecOptions();
       els.specSelect.value = "sand-600";
@@ -6776,6 +6823,7 @@
     document.querySelectorAll("input[name='warehouse']").forEach((input) => {
       input.addEventListener("change", () => {
         const nextWarehouseGroup = currentWarehouseGroup();
+        if (nextWarehouseGroup !== "浙江仓") leaveLeifanPreset(true);
         if (nextWarehouseGroup !== "浙江仓") clearLiujinEngravingRows();
         const catalogWarehouses = ["宁波仓", "美利来"];
         if (nextWarehouseGroup !== previousWarehouseGroup
@@ -6816,12 +6864,18 @@
       });
     });
     document.querySelectorAll("input[name='category']").forEach((input) => {
-      input.addEventListener("change", () => {
+      const changeCategory = () => {
+        if (leaveLeifanPreset()) { calculate(); return; }
         clearLiujinEngravingRows();
         renderSpecOptions();
         applyDefaultSqmPrice(els.specSelect, els.sqmPrice, els.productName);
         renderAdditionalProducts();
         calculate();
+      };
+      input.addEventListener("change", changeCategory);
+      // Preset mode already checks sandstone, so choosing ordinary sandstone has no native change event.
+      if (input.value === 'sandstone') input.addEventListener('click', () => {
+        if (leifanReturnDraft) changeCategory();
       });
     });
     document.querySelectorAll("input[name='freightPay']").forEach((input) => input.addEventListener("change", calculate));
@@ -6997,6 +7051,6 @@
     els.fillSongnuoBtn.addEventListener("click", fillSongnuoDemo);
   </script>
   <script src="order-import.js?v=20261110-1"></script>
-  <script src="order-import-app.js?v=20261126-1"></script>
+  <script src="order-import-app.js?v=20261201-3"></script>
 </body>
 </html>

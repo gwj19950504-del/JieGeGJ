@@ -32,7 +32,7 @@
       controls: normalControls().map(node => ({ node, value:node.value, checked:node.checked, disabled:node.disabled, readOnly:node.readOnly, options:node.tagName === 'SELECT' ? node.innerHTML : null })),
       datasets: Array.from(document.querySelectorAll('main *')).filter(node => !section.contains(node)).map(node => ({node, data:{...node.dataset}, className:node.getAttribute('class'), hidden:node.hidden})),
       hints: Array.from(document.querySelectorAll('.ningbo-hint, .catalog-product-note, .catalog-spec-label, #formNotice')).map(node=>({node,text:node.textContent})),
-      manual:manualResultMode, result:els.result.innerHTML, previousWarehouse:previousWarehouseGroup,
+      manual:manualResultMode, result:els.result.innerHTML, previousWarehouse:previousWarehouseGroup, leifanReturnDraft,
       focus:document.activeElement, scrollX:window.scrollX, scrollY:window.scrollY
     };
   }
@@ -47,6 +47,7 @@
     });
     snapshot.datasets.forEach(({node,data}) => { Object.keys(node.dataset).forEach(key => delete node.dataset[key]); Object.assign(node.dataset,data); });
     previousWarehouseGroup = snapshot.previousWarehouse;
+    leifanReturnDraft = snapshot.leifanReturnDraft;
     manualResultMode = snapshot.manual;
     calculate();
     snapshot.datasets.forEach(({node,className,hidden})=>{if(className===null)node.removeAttribute('class');else node.setAttribute('class',className);node.hidden=hidden;});
