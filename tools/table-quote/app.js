@@ -4,6 +4,69 @@
     const all = (selector, root = document) => [...root.querySelectorAll(selector)];
     const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     const money = value => Number(value || 0).toLocaleString('zh-CN', { maximumFractionDigits: 2 });
+    const engravingAutoDimensions = new WeakMap();
+    function findEngraving(value) {
+        return window.JieGeProductData?.findEngraving?.(String(value || '').trim()) || null;
+    }
+    function engravingLabel(match) {
+        return String(match?.label || `${match?.name || ''}${match?.code || ''}`).trim();
+    }
+    function engravingThickness(match) {
+        return String(match?.thickness ?? '').trim().replace(/(?:毫米|mm)$/i, '').trim();
+    }
+    function isEngravingCategory(category) {
+        const value = String(category || '').replace(/\s+/g, '').trim();
+        return !value || /鎏金板|雕刻/.test(value) || ['莲瓣纹','鱼鳞纹','锁子纹','苍羽纹'].includes(value);
+    }
+    function isAllowedEngravingProduct(product) {
+        if (!isEngravingCategory(product.category)) return null;
+        if (state.multi && state.different && product.warehouse && !/浙江/.test(product.warehouse)) return null;
+        return findEngraving(product.name);
+    }
+    function applyEngravingProduct(product, card) {
+        const match = isAllowedEngravingProduct(product);
+        if (!match) {
+            const previous=engravingAutoDimensions.get(product);
+            if(previous && ['width','height','thickness'].every(k=>String(product[k])===previous[k])){
+                for(const key of ['width','height','thickness']) {product[key]='';card.querySelector('[data-p="'+key+'"]').value='';}
+                card.querySelector('[data-preset]').value='';
+            }
+            engravingAutoDimensions.delete(product);
+            return null;
+        }
+        const label = engravingLabel(match);
+        if (label) {
+            product.name = label;
+            const nameInput = card.querySelector('[data-p="name"]');
+            if (nameInput) nameInput.value = label;
+        }
+        const thickness = engravingThickness(match);
+        if (!thickness) return match;
+        const next = { width: '1220', height: '2440', thickness };
+        const previous = engravingAutoDimensions.get(product);
+        const current = { width: String(product.width || ''), height: String(product.height || ''), thickness: String(product.thickness || '') };
+        const untouchedAuto = previous && current.width === previous.width && current.height === previous.height && current.thickness === previous.thickness;
+        const empty = !current.width && !current.height && !current.thickness;
+        if (empty || untouchedAuto) {
+            Object.assign(product, next);
+            engravingAutoDimensions.set(product, next);
+            ['width','height','thickness'].forEach(key => {
+                const input = card.querySelector(`[data-p="${key}"]`);
+                if (input) input.value = next[key];
+            });
+            const preset = card.querySelector('[data-preset]');
+            if (preset) preset.value = [next.width,next.height,next.thickness].join();
+        }
+        return match;
+    }
+    function productFloorHint(product, data) {
+        const engraving = findEngraving(product.name);
+        if (engraving && (!isEngravingCategory(product.category)
+            || (data.different && product.warehouse && !/浙江/.test(product.warehouse)))) return '';
+        if (data.different && product.warehouse && !/浙江/.test(product.warehouse)) return '';
+        return window.JieGeProductData.quoteFloorHint(engraving?.name || product.name,product.category,
+            product.width,product.height,product.thickness,product.name);
+    }
     const quickSizes = [[1200,600,6],[1220,2440,6],[1220,3050,6],[1200,2440,2],[1200,3000,2]];
     const dateNow = () => { const d = new Date(); return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'); };
     const newProduct = () => ({ category:'', name:'', width:'', height:'', thickness:'', qty:'', original:'', price:'',
@@ -98,7 +161,11 @@
         $('warehouseHint').textContent=data.different?'同名仓的产品合为一段，各项木箱和运费按仓汇总，同一笔费用只填一次。不填仓名时每项单列一仓。':'整单只计一次木箱与运费。';
         all('.shared').forEach(label=>{label.hidden=data.different; label.querySelector('input').disabled=state.lalamove||data.different;});
         $('rateBox').hidden=!state.autoTax; $('customRateWrap').hidden=state.rateChoice!=='custom'; 
-        all('.row-amount').forEach((el,i)=>{const p=result.rows[i];el.textContent='面积 '+money(p.area)+' ㎡　·　材料 ¥'+money(p.amount);});
+        all('.row-amount').forEach((el,i)=>{
+            const row=result.rows[i], p=data.products[i];
+            const hint=productFloorHint(p,data);
+            el.textContent='面积 '+money(row.area)+' ㎡　·　材料 ¥'+money(row.amount)+hint;
+        });
         const hasPrice=data.products.some(p=>p.price!=='' && +p.qty>0);
         $('totalValue').textContent=hasPrice?'¥ '+money(result.total):'—';
         $('totalDetail').textContent='材料 '+money(result.material)+'　木箱 '+money(result.box)+'　运费 '+(result.hasFreight?money(result.freight):'到付')+'　税金 '+money(result.tax);
@@ -268,6 +335,8 @@
             const field = el.closest('.ocr-label-field');
             if (field) {field.closest('label')?.querySelector('small')?.remove();field.querySelector('span')?.remove();field.classList.remove('ocr-label-field');}
         }
+        if(!e.isComposing && ['name','category','warehouse'].includes(el.dataset.p)) applyEngravingProduct(p,c);
+        if(['width','height','thickness'].includes(el.dataset.p)) engravingAutoDimensions.delete(p);
         if(['width','height','thickness'].includes(el.dataset.p)){c.querySelector('[data-preset]').value=[p.width,p.height,p.thickness].join();}update();
     });
     $('products').addEventListener('click',e=>{
@@ -281,7 +350,7 @@
     $('products').addEventListener('change',e=>{
         const el=e.target,p=state.products[+el.closest('.prod').dataset.index];
         if(el.type==='file')readPhoto(el.files[0],p);
-        if(el.hasAttribute('data-preset')&&el.value){[p.width,p.height,p.thickness]=el.value.split(',');dirty=true;drawProducts();update();}
+        if(el.hasAttribute('data-preset')&&el.value){engravingAutoDimensions.delete(p);[p.width,p.height,p.thickness]=el.value.split(',');dirty=true;drawProducts();update();}
     });
     ['dragover','dragleave','drop'].forEach(type=>$('products').addEventListener(type,e=>{
         const drop=e.target.closest('.drop');if(!drop)return;e.preventDefault();drop.classList.toggle('drag',type==='dragover');

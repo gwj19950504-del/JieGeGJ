@@ -7,21 +7,51 @@
     { value: "soft-3000", label: "软质-1200*3000*2~3mm", width: 1.2, length: 3, unitWeight: 20, lengthType: "long", material: "soft", defaultSqmPrice: 80 }
   ];
 
+  // 销售底价和最低售价随同一系列存放，不按查价页面的行号关联。
+  const sizePrices = (hard, soft) => ({ "hard-2440":hard, "hard-3050":hard, "soft-2440":soft, "soft-3000":soft });
+  const goldGroup = (names, hard, soft, minHard, minSoft) =>
+    ({ names, prices:sizePrices(hard, soft), minimum:sizePrices(minHard, minSoft) });
   const liujinSeriesPriceGroups = [
-    { names: ["珠光釉", "鎏金", "大漠沙丘", "大漠", "仿锈", "金丝绒", "琼花", "星闪砂"], prices: { "hard-2440": 70, "hard-3050": 70, "soft-2440": 80, "soft-3000": 80 } },
-    { names: ["珍珠绒", "云绸"], prices: { "hard-2440": 75, "hard-3050": 75, "soft-2440": 85, "soft-3000": 85 } },
-    { names: ["铜铁锈", "古铜", "绫罗", "熔岩", "锈语", "铜话"], prices: { "hard-2440": 80, "hard-3050": 80, "soft-2440": 90, "soft-3000": 90 } },
-    { names: ["凤尾", "绢丝", "德克德勒"], prices: { "hard-2440": 85, "hard-3050": 85, "soft-2440": 95, "soft-3000": 95 } },
-    { names: ["烟花", "幻影"], prices: { "hard-2440": 90, "hard-3050": 90, "soft-2440": 100, "soft-3000": 100 } },
-    { names: ["仿金属", "钛金"], prices: { "hard-2440": 100, "hard-3050": 100, "soft-2440": 110, "soft-3000": 110 } },
-    { names: ["珠光"], prices: { "hard-2440": 155, "hard-3050": 155, "soft-2440": 165, "soft-3000": 165 } },
-    { names: ["液态金属"], prices: { "hard-2440": 105 } }
+    goldGroup(["珠光釉", "鎏金", "大漠沙丘", "大漠", "仿锈", "金丝绒", "琼花", "星闪砂"], 70,80,85,95),
+    goldGroup(["珍珠绒", "云绸"], 75,85,90,100),
+    goldGroup(["铜铁锈", "古铜", "绫罗"], 80,90,95,110),
+    goldGroup(["熔岩", "锈语", "铜话"], 75,85,90,100),
+    goldGroup(["凤尾", "绢丝", "德克德勒"], 85,95,100,115),
+    goldGroup(["烟花", "幻影"], 85,95,105,120),
+    goldGroup(["仿金属", "钛金"], 100,110,125,140),
+    goldGroup(["珠光"], 155,165,220,235),
+    { names:["液态金属"], prices:{ "hard-2440":100 }, minimum:{ "hard-2440":130 } }
   ];
 
+  // 砖纹名称按 PDF 的印刷顺序；其余款名/编号来自「艺术板雕刻」附图。
+  // 只记录销售底价。没有为雕刻规格提供重量，不能套用普通 6mm 板重量。
+  const engravingSpec = {value:"engraved-8", label:"硬质-1220*2440*8mm", width:1.22, length:2.44,
+    material:"hard", lengthType:"short", unitWeight:null};
+  const engravingLines = [
+    ["砖纹系列","ZW",115,"蓝砌深澜 银砌雾影 奶油米杏 香槟驼金 赤焰橘红 赤陶余晖 熔橘流光 蜜桃杏橙 赤茶陶影 珊瑚暖红 蔷薇玫粉 琥珀暖金 摩卡深棕 雾霭蓝灰 春芽浅绿 月白工纹 皎白工纹 云烟疏影 烟岚静影 晴空薄雾 暖风拾光 冰湖菱纹 几何三维 星夜流光 玄墨静黑 苔庭春深 深林秘境 蔷薇映霞 珊瑚暖阳 橘焰鎏金 赤陶夕照 深海星辰 暮海听澜 靛蓝幽梦 墨夜织影 曜石沉光 烟棕暮色 暖咖时光 琥珀陶韵"],
+    ["莲瓣纹","LB",115,"青廊叠翠 翠光浮影 橙序流光"],
+    ["鱼鳞纹","YL",115,"碧鳞深澜"],
+    ["锁子纹","SZ",125,"赤方叠序 岩构叠境"],
+    ["苍羽纹","CY",130,"金穹流韵 青穹叠影 蓝穹流光 赤锦流霞"]
+  ];
+  const engravingProducts = engravingLines.flatMap(([series,prefix,base,names]) =>
+    names.split(" ").map((name,i)=>{
+      const code=prefix+"-"+String(i+1).padStart(2,"0");
+      const thin=prefix==="ZW" && [26,27,31].includes(i+1);
+      return {series,name,code,label:name+code,thickness:thin?6:8,price:thin?130:base,specKey:thin?"hard-2440":"engraved-8"};
+    }));
+  const engravingByKey = new Map();
+  const engravingKey = v => String(v??"").trim().toUpperCase().replace(/[－–—]/g,"-").replace(/\s+/g,"");
+  for (const item of engravingProducts)
+    for (const k of [item.name,item.code,item.code.replace("-",""),item.label]) engravingByKey.set(engravingKey(k),item);
+  for (const [series,,price] of engravingLines.slice(1))
+    engravingByKey.set(series,{series,name:series,code:"",label:series,thickness:8,price,specKey:"engraved-8"});
+  const findEngraving = value => engravingByKey.get(engravingKey(value)) || null;
+
   const sandstoneSpecs = [
-    { value: "sand-2440", label: "1220*2440*6mm", width: 1.22, length: 2.44, unitWeight: 30, lengthType: "short", material: "hard", defaultSqmPrice: 140 },
-    { value: "sand-2400", label: "1200*2400*6mm", width: 1.2, length: 2.4, unitWeight: 30, lengthType: "short", material: "hard", defaultSqmPrice: 140 },
-    { value: "sand-600", label: "1200*600*6mm", width: 1.2, length: 0.6, unitWeight: 7.5, lengthType: "small", material: "hard", defaultSqmPrice: 130 }
+    { value: "sand-2440", label: "1220*2440*6mm", width: 1.22, length: 2.44, unitWeight: 30, lengthType: "short", material: "hard", defaultSqmPrice: 140, flatPrice:90, flatMinimum:120 },
+    { value: "sand-2400", label: "1200*2400*6mm", width: 1.2, length: 2.4, unitWeight: 30, lengthType: "short", material: "hard", defaultSqmPrice: 130, minimum:160 },
+    { value: "sand-600", label: "1200*600*6mm", width: 1.2, length: 0.6, unitWeight: 7.5, lengthType: "small", material: "hard", defaultSqmPrice: 120, minimum:150 }
   ];
 
   const concretePriceTable = {
@@ -2400,7 +2430,10 @@
   }
 
   function findLiujinSeriesPrice(productName, specKey) {
-    const text = String(productName || "").replace(/\s+/g, "").toLowerCase();
+    const full = String(productName || "").replace(/\s+/g, "").toLowerCase();
+    // 在“幻影鎏金板”等完整品名中，通用品类不能抢占实际系列。
+    const specific = full.replace(/鎏金(?:板|系列)?/g, "");
+    const text = isLiujinProductName(specific) ? specific : full;
     if (!text) return null;
     let bestMatch = null;
     liujinSeriesPriceGroups.forEach((group) => {
@@ -2416,6 +2449,42 @@
     return Object.prototype.hasOwnProperty.call(bestMatch.group.prices, specKey)
       ? bestMatch.group.prices[specKey]
       : "";
+  }
+
+  function sandstoneFloor(name, spec) {
+    if (/洞石|木纹|仿清水/.test(name)) return ""; // 本期没有这些系列的销售底价
+    if (/平板/.test(name)) return spec.flatPrice ?? "";
+    return spec.defaultSqmPrice;
+  }
+
+  // 报价编辑器的内部参考：匹配产品与规格，不填客户报价，也不参与算价。
+  function quoteFloorHint(name, category, widthMm, heightMm, thickness, description = "") {
+    const text = String(name || "").trim(), cat = String(category || "").trim();
+    if (!text && !cat) return "";
+    if (/(?:宁波|美利来|上海|武汉|淮海|昌盛)(?:仓|柔岩)/.test(cat+text)) return "";
+    const carved=findEngraving(text);
+    if (carved) {
+      const sides=[Number(widthMm),Number(heightMm)].sort((a,b)=>a-b);
+      const relevant=!cat || /鎏金|艺术板|雕刻|砖纹/.test(cat) || cat===carved.series;
+      return relevant && sides[0]===1220 && sides[1]===2440 && Number(thickness)===carved.thickness
+        ? "　底价参考："+carved.price+"元/㎡" : "";
+    }
+    if (/雕刻/.test(cat)) return "";
+    const sandCat = /砂岩|陨石/.test(cat), goldCat = /鎏金|艺术板/.test(cat);
+    if (cat && !sandCat && !goldCat) return "";
+    const sand = sandCat || (!goldCat && /砂岩|陨石/.test(text));
+    const w = Number(widthMm), h = Number(heightMm);
+    const spec = (sand ? sandstoneSpecs : liujinSpecs).find(s => {
+      const x = Math.round(s.width*1000), y = Math.round(s.length*1000);
+      return (w === x && h === y) || (w === y && h === x);
+    });
+    if (!spec) return "";
+    if ((/硬质/.test(description) && spec.material !== "hard") || (/软质/.test(description) && spec.material !== "soft")) return "";
+    const thick = String(thickness ?? "").trim().replace(/mm$/i,"").replace(/[~～至—]/g,"-");
+    if (thick && !(spec.material === "hard" ? /^6(?:\.0+)?$/ : /^(?:2(?:\.0+)?|3(?:\.0+)?|2-3)$/).test(thick)) return "";
+    const price = sand ? sandstoneFloor(text, spec)
+      : findLiujinSeriesPrice(window.ZhejiangOrderAliases?.priceName(text) || text, spec.value === "hard-600" ? "hard-2440" : spec.value);
+    return typeof price === "number" ? "　底价参考："+price+"元/㎡" : "";
   }
 
   const concrete168PackagingNote = "168清水板、透光板订单总面积不足5㎡时：小板（1200*600mm）包装费100元；大板（1200*2400mm或单件面积1.5㎡以上）包装费150元。";
@@ -2445,9 +2514,12 @@
   }
 
   window.JieGeProductData = {
+    engravingSpec, engravingProducts, findEngraving,
     liujinSpecs,
     liujinSeriesPriceGroups,
     sandstoneSpecs,
+    sandstoneFloor,
+    quoteFloorHint,
     concretePriceTable,
     ningboProductCatalog,
     meililaiProductCatalog,

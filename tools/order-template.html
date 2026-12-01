@@ -3196,7 +3196,7 @@
   <datalist id="ningboProductList"></datalist>
 
   <script src="input-validation.js?v=20260919-1"></script>
-  <script src="product-data.js?v=20261104-1"></script>
+  <script src="product-data.js?v=20261201-1"></script>
   <script src="zhejiang-order-aliases.js?v=20261110-1"></script>
   <script src="best-rates.js?v=20261008-1"></script>
   <script src="freight-gold-core.js?v=20261030-1"></script>
@@ -3946,6 +3946,104 @@
       return currentCategory() === "sandstone" ? sandstoneSpecs : specs;
     }
 
+    function engravingMatchEnabled() {
+      return currentWarehouseGroup() === "浙江仓" && currentCategory() === "liujin"
+        && typeof productData.findEngraving === "function";
+    }
+
+    function findEngravingExact(value) {
+      if (!engravingMatchEnabled()) return null;
+      const text = String(value || "").trim();
+      if (!text) return null;
+      const match = productData.findEngraving(text);
+      if (!match || !match.specKey || match.price === null || match.price === undefined || match.price === "") return null;
+      return Number.isFinite(Number(match.price)) ? match : null;
+    }
+
+    function engravingDisplayName(match) {
+      return String(match?.label || match?.name || "").trim();
+    }
+
+    function ensureEngravingSpecOption(specSelect) {
+      const engravingSpec = productData.engravingSpec;
+      if (!engravingSpec?.value || !engravingSpec?.label) return false;
+      if (![...specSelect.options].some((option) => option.value === engravingSpec.value)) {
+        const option = document.createElement("option");
+        option.value = engravingSpec.value;
+        option.textContent = engravingSpec.label;
+        specSelect.append(option);
+      }
+      return true;
+    }
+
+    function engravingMatchForRow(row) {
+      const input = row.productName;
+      const displayName = input.dataset.engravingLabel || "";
+      const recordKey = input.dataset.engravingRecordKey || "";
+      if (!displayName || !recordKey || input.value.trim() !== displayName) return null;
+      return findEngravingExact(recordKey);
+    }
+
+    function clearEngravingRow(row, { restoreSpec = true, clearPriceState = false } = {}) {
+      const input = row.productName;
+      const specSelect = row.specSelect;
+      const engravingSpecValue = productData.engravingSpec?.value || "";
+      const hadMatch = Boolean(input.dataset.engravingRecordKey);
+      if (hadMatch && restoreSpec) {
+        const savedSpec = input.dataset.engravingRestoreSpec || "";
+        const savedOption = [...specSelect.options].find((option) => option.value === savedSpec);
+        if (savedOption) specSelect.value = savedSpec;
+        else if (specSelect.value === engravingSpecValue) specSelect.value = activeBoardSpecs()[0]?.value || "";
+      }
+      if (engravingSpecValue && !activeBoardSpecs().some((spec) => spec.value === engravingSpecValue)) {
+        [...specSelect.options].find((option) => option.value === engravingSpecValue)?.remove();
+      }
+      ["engravingRecordKey", "engravingCode", "engravingLabel", "engravingRestoreSpec"].forEach((key) => delete input.dataset[key]);
+      ["engravingAutoPrice", "engravingManualOverride"].forEach((key) => delete row.sqmPrice.dataset[key]);
+      if (clearPriceState) {
+        ["liujinAutoPrice", "liujinManualOverride", "manualOverride"].forEach((key) => delete row.sqmPrice.dataset[key]);
+      }
+    }
+
+    function clearLiujinEngravingRows({ clearPriceState = false } = {}) {
+      liujinRows().forEach((row) => clearEngravingRow(row, { restoreSpec: true, clearPriceState }));
+    }
+
+    function applyEngravingMatch(specSelect, priceInput, input, match) {
+      const displayName = engravingDisplayName(match);
+      const recordKey = String(match.code || match.name || displayName).trim();
+      if (!displayName || !recordKey) return false;
+      const sameRecord = input.dataset.engravingRecordKey === recordKey;
+      const engravingSpec = productData.engravingSpec;
+      const isEngravingSpec = engravingSpec?.value === match.specKey;
+      const specExists = activeBoardSpecs().some((spec) => spec.value === match.specKey);
+      if (!specExists && !(isEngravingSpec && ensureEngravingSpecOption(specSelect))) return false;
+
+      if (!input.dataset.engravingRecordKey) {
+        const selected = specSelect.value;
+        input.dataset.engravingRestoreSpec = selected === engravingSpec?.value
+          ? (activeBoardSpecs()[0]?.value || "") : selected;
+      }
+      if (isEngravingSpec && !ensureEngravingSpecOption(specSelect)) return false;
+      input.dataset.engravingRecordKey = recordKey;
+      input.dataset.engravingCode = String(match.code || "");
+      input.dataset.engravingLabel = displayName;
+      input.value = displayName;
+      specSelect.value = match.specKey;
+
+      const price = String(Number(match.price));
+      const hasManualPrice = sameRecord && (priceInput.dataset.liujinManualOverride === "1"
+        || priceInput.dataset.manualOverride === "1");
+      priceInput.dataset.liujinAutoPrice = price;
+      priceInput.dataset.engravingAutoPrice = price;
+      priceInput.dataset.engravingManualOverride = hasManualPrice ? "1" : "0";
+      if (!hasManualPrice) {
+        priceInput.value = price;
+        priceInput.dataset.liujinManualOverride = "0";
+      }
+      return true;
+    }
+
     function specOptionsMarkup(selected = "") {
       const list = activeBoardSpecs();
       const selectedValue = selected || list[0]?.value || "";
@@ -4107,10 +4205,12 @@
       aliasInputTimers.forEach(timer => clearTimeout(timer));
       aliasInputTimers.clear();
       if (clearMetadata) liujinRows().forEach(row => delete row.productName.dataset.zhejiangAlias);
+      clearLiujinEngravingRows({ clearPriceState: clearMetadata });
     }
 
     function bindLiujinName(specSelect, priceInput, input) {
       let composing = false;
+      const row = { productName: input, specSelect, sqmPrice: priceInput };
       function cancel() {
         clearTimeout(aliasInputTimers.get(input));
         aliasInputTimers.delete(input);
@@ -4118,6 +4218,14 @@
       function commit() {
         cancel();
         if (composing || !input.isConnected) return;
+        const engraving = findEngravingExact(input.value);
+        if (engraving) {
+          if (applyEngravingMatch(specSelect, priceInput, input, engraving)) calculate();
+          return;
+        }
+        const wasEngraving = Boolean(input.dataset.engravingRecordKey);
+        if (wasEngraving) clearEngravingRow(row);
+        if (wasEngraving && engravingMatchEnabled()) applyDefaultSqmPrice(specSelect, priceInput, input);
         const matched = zhejiangOrderAlias(input.value);
         if (!matched) return;
         input.dataset.zhejiangAlias = matched.alias;
@@ -4129,6 +4237,13 @@
         cancel();
         zhejiangInputName(input);
         if (composing || event?.isComposing) return;
+        const engraving = findEngravingExact(input.value);
+        if (engraving) {
+          aliasInputTimers.set(input, setTimeout(commit, 250));
+          return;
+        }
+        const wasEngraving = Boolean(input.dataset.engravingRecordKey);
+        if (wasEngraving) clearEngravingRow(row);
         applyDefaultSqmPrice(specSelect, priceInput, input);
         const matched = zhejiangOrderAlias(input.value);
         // A short alias such as 铁锈F must not eat the suffix of 铁锈FBB.
@@ -4144,17 +4259,48 @@
         commit();
       });
       input.addEventListener("blur", commit);
+      bindLiujinPrice(priceInput, specSelect, input);
+    }
+
+    function bindLiujinPrice(priceInput, specSelect, productInput) {
+      if (priceInput.dataset.liujinPriceBound === "1") return;
+      priceInput.dataset.liujinPriceBound = "1";
+      priceInput.addEventListener("input", () => {
+        const autoPrice = priceInput.dataset.liujinAutoPrice;
+        if (autoPrice === undefined) return;
+        const hasValue = priceInput.value.trim() !== "";
+        const manual = hasValue && priceInput.value !== autoPrice;
+        priceInput.dataset.liujinManualOverride = manual ? "1" : "0";
+        if (priceInput.dataset.engravingAutoPrice !== undefined) {
+          priceInput.dataset.engravingManualOverride = manual ? "1" : "0";
+        }
+      });
+      priceInput.addEventListener("change", () => {
+        if (priceInput.value.trim()) return;
+        priceInput.dataset.liujinManualOverride = "0";
+        priceInput.dataset.engravingManualOverride = "0";
+        if (findEngravingExact(productInput.value)) applyDefaultSqmPrice(specSelect, priceInput, productInput);
+      });
     }
 
     function defaultSqmPriceForSpec(spec, productName) {
+      if (currentCategory() === "sandstone") return productData.sandstoneFloor(productName, spec);
+      const engraving = findEngravingExact(productName);
+      if (engraving && engraving.specKey === spec.value) return Number(engraving.price);
       const matchedPrice = findLiujinSeriesPrice(productName, spec.value);
       return matchedPrice ?? spec.defaultSqmPrice;
     }
 
     function applyDefaultSqmPrice(specSelect, priceInput, productInput = null) {
-      const spec = activeBoardSpecs().find((item) => item.value === specSelect.value);
+      const engraving = productInput ? findEngravingExact(productInput.value) : null;
+      const spec = activeBoardSpecs().find((item) => item.value === specSelect.value)
+        || (engraving && productData.engravingSpec?.value === specSelect.value ? productData.engravingSpec : null);
       if (!spec) return;
-      priceInput.value = defaultSqmPriceForSpec(spec, productInput ? zhejiangInputName(productInput) : "");
+      if (engraving && productInput.dataset.engravingRecordKey === (engraving.code || engraving.name)
+        && priceInput.dataset.liujinManualOverride === "1") return;
+      const price = defaultSqmPriceForSpec(spec, productInput ? zhejiangInputName(productInput) : "");
+      priceInput.value = price;
+      priceInput.dataset.liujinAutoPrice = String(price ?? "");
       calculate();
     }
 
@@ -4166,7 +4312,15 @@
           checked: Boolean(control.checked),
           autoPrice: control.dataset.autoPrice || "",
           zhejiangAlias: control.dataset.zhejiangAlias || "",
-          manualOverride: control.dataset.manualOverride || ""
+          manualOverride: control.dataset.manualOverride || "",
+          liujinAutoPrice: control.dataset.liujinAutoPrice || "",
+          liujinManualOverride: control.dataset.liujinManualOverride || "",
+          engravingAutoPrice: control.dataset.engravingAutoPrice || "",
+          engravingManualOverride: control.dataset.engravingManualOverride || "",
+          engravingRecordKey: control.dataset.engravingRecordKey || "",
+          engravingCode: control.dataset.engravingCode || "",
+          engravingLabel: control.dataset.engravingLabel || "",
+          engravingRestoreSpec: control.dataset.engravingRestoreSpec || ""
         });
       });
       return state;
@@ -4181,6 +4335,14 @@
         if (saved.autoPrice) control.dataset.autoPrice = saved.autoPrice;
         if (saved.zhejiangAlias) control.dataset.zhejiangAlias = saved.zhejiangAlias;
         if (saved.manualOverride) control.dataset.manualOverride = saved.manualOverride;
+        if (saved.liujinAutoPrice) control.dataset.liujinAutoPrice = saved.liujinAutoPrice;
+        if (saved.liujinManualOverride) control.dataset.liujinManualOverride = saved.liujinManualOverride;
+        if (saved.engravingAutoPrice) control.dataset.engravingAutoPrice = saved.engravingAutoPrice;
+        if (saved.engravingManualOverride) control.dataset.engravingManualOverride = saved.engravingManualOverride;
+        if (saved.engravingRecordKey) control.dataset.engravingRecordKey = saved.engravingRecordKey;
+        if (saved.engravingCode) control.dataset.engravingCode = saved.engravingCode;
+        if (saved.engravingLabel) control.dataset.engravingLabel = saved.engravingLabel;
+        if (saved.engravingRestoreSpec) control.dataset.engravingRestoreSpec = saved.engravingRestoreSpec;
       });
     }
 
@@ -4232,6 +4394,12 @@
         applyDefaultSqmPrice(specSelect, priceInput, productInput);
       });
       restoreControlState(els.additionalProducts, previousState);
+      liujinRows().slice(1).forEach((row) => {
+        const savedSpec = previousState.get(row.specSelect.id)?.value || "";
+        if (savedSpec && savedSpec === productData.engravingSpec?.value && ensureEngravingSpecOption(row.specSelect)) {
+          row.specSelect.value = savedSpec;
+        }
+      });
       calculate();
     }
 
@@ -4589,13 +4757,20 @@
     }
 
     function updateOrderBest(built, address, warehouse, isSupportedBoard) {
+      const weightDataPending = Boolean(built.weightDataPending);
       const show = warehouse === "浙江仓" && isSupportedBoard;
       els.orderBestSection.classList.toggle("hidden", !show);
-      if (!show) return;
+      els.copyOrderBestBtn.dataset.pendingWeight = show && weightDataPending ? "1" : "";
+      if (!show) return null;
 
       const paymentMode = currentFreightPay() === "到付" ? "collect" : "prepaid";
       els.orderBestPaymentSummary.textContent = paymentMode === "collect"
         ? "到付 · 加3%后向上取整" : "我们付（代付）· 不加3%，向上取整";
+      if (weightDataPending) {
+        setOrderBestResult({quoteText:"雕刻款8mm重量资料未确认，请人工核实后再询价。",
+          processText:"重量和包装待核实，未计算百世运费。"});
+        return null;
+      }
       const shipment = built.freightShipment;
       const result = window.GoldFreightCore.buildBestQuote({
         address: address || "",
@@ -4787,9 +4962,12 @@
       const warehouse = currentWarehouse();
       const category = currentCategory();
       const typedName = zhejiangInputName(row.productName).trim();
-      const productName = zhejiangOrderAlias(typedName)?.name || typedName || "未填写款式";
+      const engraving = engravingMatchForRow(row);
+      const productName = engravingDisplayName(engraving) || zhejiangOrderAlias(typedName)?.name || typedName || "未填写款式";
       const specList = activeBoardSpecs();
-      const spec = specList.find((item) => item.value === row.specSelect.value) || specList[0];
+      const spec = (engraving && productData.engravingSpec?.value === row.specSelect.value
+        ? productData.engravingSpec : null)
+        || specList.find((item) => item.value === row.specSelect.value) || specList[0];
       const rawSpecText = usesManualSpec(warehouse)
         ? (row.specText.value.trim() || "请填写规格")
         : spec.label;
@@ -4921,7 +5099,10 @@
       const totalQty = products.reduce((sum, item) => sum + item.qty, 0);
       const totalArea = products.reduce((sum, item) => sum + item.area, 0);
       const coating = category === "liujin" || category === "sandstone" ? coatingLines(totalArea) : { lines: [], amount: 0, area: 0 };
-      const shipment = warehouse === "浙江仓" && totalQty > 0
+      const unverifiedEngravingWeight = warehouse === "浙江仓"
+        && Boolean(productData.engravingSpec?.value)
+        && products.some((item) => item.spec.value === productData.engravingSpec.value);
+      const shipment = warehouse === "浙江仓" && totalQty > 0 && !unverifiedEngravingWeight
         ? window.GoldFreightCore.calculateShipment(products.map((item) => ({
           quantity: item.qty,
           material: item.spec.material,
@@ -4936,7 +5117,9 @@
         })))
         : null;
       const pkg = shipment?.ok ? shipment.pkg : null;
-      const db = shipment?.ok ? shipment.db : 0;
+      // DB 按长宽和片数计费，不需要克重；包装与百世运费则必须等人工核实。
+      const db = unverifiedEngravingWeight ? window.GoldFreightCore.calculateDb(products)
+        : shipment?.ok ? shipment.db : 0;
       const weightLine = shipment?.ok ? shipment.weightLine.replace(/KG$/i, "公斤") : "";
       const packageLine = shipment?.ok ? shipment.pkg.output : "";
       const detail = products.map((item) => item.detail).join("\n");
@@ -4951,7 +5134,24 @@
 
       const leifanArea = category === "sandstone"
         ? products.reduce((sum, item) => isLeifanStyle(item.productName) ? sum + item.area : sum, 0) : 0;
-      return { detail, materialAmount, leifanArea, extraAmount: coating.amount, extraLines: coating.lines, db, weightLine, packageLine, freightShipment, packageOk: usesManualSpec(warehouse) || totalQty === 0 || Boolean(pkg), packageError: shipment && !shipment.ok ? shipment.message : "", qty: totalQty };
+      const packageError = unverifiedEngravingWeight
+        ? "雕刻款8mm重量与包装资料尚未确认，请人工核实运费；DB仍按板面尺寸和片数计算。"
+        : (shipment && !shipment.ok ? shipment.message : "");
+      return {
+        detail,
+        materialAmount,
+        leifanArea,
+        extraAmount: coating.amount,
+        extraLines: coating.lines,
+        db,
+        weightLine,
+        packageLine,
+        freightShipment,
+        weightDataPending: unverifiedEngravingWeight,
+        packageOk: usesManualSpec(warehouse) || totalQty === 0 || (!unverifiedEngravingWeight && Boolean(pkg)),
+        packageError,
+        qty: totalQty
+      };
     }
 
     function isLeifanStyle(name) {
@@ -6012,6 +6212,10 @@
       const paymentError = orderPaymentDetails().error;
       if (paymentError) return paymentError;
       const category = currentCategory();
+      if ((category === 'sandstone' || category === 'liujin') && currentWarehouseGroup() === '浙江仓') {
+        const missing = liujinRows().findIndex(row => Number(row.qty.value) > 0 && row.sqmPrice.value.trim() === '');
+        if (missing >= 0) return `产品${missing + 1}缺少平方单价，请核价后填写再复制。`;
+      }
       if (category === 'other') {
         const manualMaterial = !isCatalogWarehouseActive()
           && els.otherMaterialAmount.value.trim() !== '' && els.otherDetail.value.trim() !== '';
@@ -6033,7 +6237,7 @@
       els.copyBtn.disabled = Boolean(error);
       const cementFreightError = isCementWarehouse() ? cementFreightQuestion().error : "";
       els.copyFreightQuestionBtn.disabled = Boolean(error || cementFreightError);
-      els.copyOrderBestBtn.disabled = Boolean(error);
+      els.copyOrderBestBtn.disabled = Boolean(error) || els.copyOrderBestBtn.dataset.pendingWeight === "1";
       if (!error) return;
       els.formNotice.textContent = error;
       els.formNotice.className = 'notice error';
@@ -6572,6 +6776,7 @@
     document.querySelectorAll("input[name='warehouse']").forEach((input) => {
       input.addEventListener("change", () => {
         const nextWarehouseGroup = currentWarehouseGroup();
+        if (nextWarehouseGroup !== "浙江仓") clearLiujinEngravingRows();
         const catalogWarehouses = ["宁波仓", "美利来"];
         if (nextWarehouseGroup !== previousWarehouseGroup
           && (catalogWarehouses.includes(previousWarehouseGroup) || catalogWarehouses.includes(nextWarehouseGroup))) {
@@ -6612,6 +6817,7 @@
     });
     document.querySelectorAll("input[name='category']").forEach((input) => {
       input.addEventListener("change", () => {
+        clearLiujinEngravingRows();
         renderSpecOptions();
         applyDefaultSqmPrice(els.specSelect, els.sqmPrice, els.productName);
         renderAdditionalProducts();

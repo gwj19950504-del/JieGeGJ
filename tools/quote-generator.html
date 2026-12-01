@@ -1894,7 +1894,8 @@
   </main>
 
   <script src="input-validation.js?v=20260919-1"></script>
-  <script src="product-data.js?v=20261104-1"></script>
+  <script src="product-data.js?v=20261201-1"></script>
+  <script src="zhejiang-order-aliases.js?v=20261110-1"></script>
   <script src="best-rates.js?v=20261008-1"></script>
   <script src="freight-gold-core.js?v=20261030-1"></script>
   <script src="quote-import.js?v=20261020-1"></script>
@@ -1971,6 +1972,41 @@
     const ningboProductCatalog = productData.groupedNingboCatalog();
     const ningboProductVariantsCatalog = productData.ningboProductCatalog;
     let currentQuoteTotal = 0;
+    let singleSpecTouched = false;
+    let singleEngravingAutoSpec = "";
+
+    function findEngraving(value) {
+      return productData.findEngraving?.(String(value || "").trim()) || null;
+    }
+
+    function engravingLabel(match) {
+      return String(match?.label || `${match?.name || ""}${match?.code || ""}`).trim();
+    }
+
+    function engravingDefaultSpec(match) {
+      const thickness = String(match?.thickness ?? "").trim().replace(/(?:毫米|mm)$/i, "").trim();
+      return thickness ? `1220*2440*${thickness}mm` : "";
+    }
+
+    function applySingleEngravingMatch() {
+      const match = findEngraving(els.product.value);
+      if (!match) {
+        if (singleEngravingAutoSpec && els.spec.value === singleEngravingAutoSpec) els.spec.value = "";
+        singleEngravingAutoSpec = "";
+        return null;
+      }
+      const label = engravingLabel(match);
+      if (label) els.product.value = label;
+      const spec = engravingDefaultSpec(match);
+      const currentSpec = els.spec.value.trim();
+      const canApplySpec = !singleSpecTouched || (singleEngravingAutoSpec && currentSpec === singleEngravingAutoSpec);
+      if (spec && canApplySpec) {
+        els.spec.value = spec;
+        singleEngravingAutoSpec = spec;
+        syncQuickSpec();
+      }
+      return match;
+    }
 
     function money(value) {
       const num = Number(value);
@@ -1998,6 +2034,13 @@
       if (width > 20) width = width / 1000;
       if (height > 20) height = height / 1000;
       return { width, height };
+    }
+
+    function editorFloorHint(name, spec, size) {
+      if (!size) return "";
+      const thickness = /[x×*]\s*\d+(?:\.\d+)?\s*[x×*]\s*([\d.]+(?:\s*[-~～至—]\s*[\d.]+)?)/i.exec(spec)?.[1];
+      const engraving = findEngraving(name);
+      return productData.quoteFloorHint(engraving?.name || name,"",size.width*1000,size.height*1000,thickness,spec);
     }
 
     function formatSpecForQuote(text) {
@@ -2261,6 +2304,8 @@
     function setProductCardData(card, data) {
       card.querySelector(".multi-product").value = data.product || "";
       card.querySelector(".multi-spec").value = data.spec || "";
+      card.dataset.engravingSpecTouched = data.spec ? "true" : "false";
+      card.dataset.engravingAutoSpec = "";
       card.querySelector(".multi-quantity").value = data.quantity ?? 3;
       card.querySelector(".multi-original-price").value = data.originalPrice ?? "";
       card.querySelector(".multi-unit-price").value = data.unitPrice ?? "";
@@ -2268,6 +2313,29 @@
       card.querySelector(".multi-freight-fee").value = freightInputValue(data.freightFee);
       const radio = card.querySelector(`input[value="${data.pricingMode || "area"}"]`);
       if (radio) radio.checked = true;
+    }
+
+    function applyMultiEngravingMatch(card) {
+      const productInput = card.querySelector(".multi-product");
+      const match = findEngraving(productInput.value);
+      if (!match) {
+        const specInput = card.querySelector(".multi-spec");
+        if (card.dataset.engravingAutoSpec && specInput.value === card.dataset.engravingAutoSpec) specInput.value = "";
+        card.dataset.engravingAutoSpec = "";
+        return null;
+      }
+      const label = engravingLabel(match);
+      if (label) productInput.value = label;
+      const spec = engravingDefaultSpec(match);
+      const specInput = card.querySelector(".multi-spec");
+      const canApplySpec = card.dataset.engravingSpecTouched !== "true"
+        || (card.dataset.engravingAutoSpec && specInput.value.trim() === card.dataset.engravingAutoSpec);
+      if (spec && canApplySpec) {
+        specInput.value = spec;
+        card.dataset.engravingAutoSpec = spec;
+        syncMultiQuickSpec(card);
+      }
+      return match;
     }
 
     function emptyQuoteProduct() {
@@ -2280,6 +2348,8 @@
         if (els.multiMode.checked) {
             if (!getProductCards().length) addProduct(emptyQuoteProduct());
             setProductCardData(getProductCards()[0], state.single);
+            getProductCards()[0].dataset.engravingSpecTouched = singleSpecTouched ? "true" : "false";
+            getProductCards()[0].dataset.engravingAutoSpec = singleEngravingAutoSpec;
             if (state.shipmentMode === 'same') {
                 els.multiBoxFee.value = state.single.boxFee;
                 els.multiFreightFee.value = state.single.freightFee;
@@ -2291,6 +2361,9 @@
                 for (const key of ['product', 'spec', 'quantity', 'originalPrice', 'unitPrice']) {
                     els[key].value = first[key];
                 }
+                const firstCard = getProductCards()[0];
+                singleSpecTouched = firstCard?.dataset.engravingSpecTouched === "true";
+                singleEngravingAutoSpec = firstCard?.dataset.engravingAutoSpec || "";
                 setCheckedValue('pricingMode', first.pricingMode);
                 const fees = state.shipmentMode === 'same' ? state.multi : first;
                 els.boxFee.value = fees.boxFee;
@@ -2344,6 +2417,7 @@
       card.querySelector(".multi-original-price-label").textContent = pricingMode === "sheet" ? "原价（元/张，可不填）" : "原价（元/平方，可不填）";
       card.querySelector(".multi-unit-price-label").textContent = pricingMode === "sheet" ? "折扣优惠价（元/张）" : "折扣优惠价（元/平方）";
       card.querySelector(".multi-spec-tip").textContent = specSize ? `已识别：宽 ${meterText(specSize.width)} 米，高 ${meterText(specSize.height)} 米` : "未识别宽高，请按 1220*3050 或 1.22*3.05 这类格式填写。";
+      card.querySelector(".multi-spec-tip").textContent += editorFloorHint(card.querySelector(".multi-product").value,spec,specSize);
       return {
         product: card.querySelector(".multi-product").value.trim(),
         spec,
@@ -2362,6 +2436,7 @@
     }
 
     function isGoldQuoteProduct(product, spec) {
+      if (findEngraving(product)) return false;
       const normalizedSpec = normalizeGoldQuoteSpec(spec);
       if (liujinSpecOptions.some(option => normalizeGoldQuoteSpec(option) === normalizedSpec)) return true;
       const productText = product || "";
@@ -2517,6 +2592,7 @@
       els.originalPriceLabel.textContent = isSheetPricing ? "原价（元/张，可不填）" : "原价（元/平方，可不填）";
       els.unitPriceLabel.textContent = isSheetPricing ? "折扣优惠价（元/张）" : "折扣优惠价（元/平方）";
       els.specTip.textContent = specSize ? `已识别：宽 ${meterText(specSize.width)} 米，高 ${meterText(specSize.height)} 米` : "未识别宽高，请按 1220*3050 或 1.22*3.05 这类格式填写。";
+      els.specTip.textContent += editorFloorHint(product,spec,specSize);
       const rawMaterial = isSheetPricing ? quantity * unitPrice : (specSize ? specSize.width * specSize.height * quantity * unitPrice : 0);
       const materialFee = sanSheSiRu(rawMaterial);
       const baseTotal = materialFee + boxFee + freightFee;
@@ -2666,6 +2742,8 @@
     function applyQuickSpecSelection() {
       const value = els.quickSpec.value;
       if (!value) return;
+      singleSpecTouched = true;
+      singleEngravingAutoSpec = "";
       els.spec.value = value;
       render();
     }
@@ -2712,6 +2790,8 @@
       if (state.single) {
         els.product.value = state.single.product ?? "";
         els.spec.value = state.single.spec ?? "";
+        singleSpecTouched = Boolean(String(state.single.spec ?? "").trim());
+        singleEngravingAutoSpec = "";
         els.quantity.value = state.single.quantity ?? 3;
         els.originalPrice.value = state.single.originalPrice ?? "";
         els.unitPrice.value = state.single.unitPrice ?? "";
@@ -2869,6 +2949,8 @@
       els.product.value = "";
       els.quickSpec.value = "";
       els.spec.value = "";
+      singleSpecTouched = false;
+      singleEngravingAutoSpec = "";
       els.quantity.value = "";
       els.originalPrice.value = "";
       els.unitPrice.value = "";
@@ -2895,15 +2977,20 @@
       setTimeout(() => { els.copyState.textContent = ""; }, 1400);
     }
 
-    els.product.addEventListener("input", () => {
+    els.product.addEventListener("input", (event) => {
+      if (event.isComposing) return;
       els.unitPrice.value = "";
       renderProductSuggestions();
       syncProductQuickSpecs();
+      applySingleEngravingMatch();
     });
     els.product.addEventListener("change", () => {
       els.unitPrice.value = "";
       syncProductQuickSpecs({ applyFirstSpec: Boolean(findNingboProduct(els.product.value)) && !els.spec.value.trim() });
+      applySingleEngravingMatch();
     });
+    els.spec.addEventListener("input", () => { singleSpecTouched = true; singleEngravingAutoSpec = ""; });
+    els.spec.addEventListener("change", () => { singleSpecTouched = true; singleEngravingAutoSpec = ""; });
     els.product.addEventListener("blur", () => {
       window.setTimeout(hideProductSuggestions, 120);
     });
@@ -2928,21 +3015,32 @@
       render();
     });
     els.multiProducts.addEventListener("input", (event) => {
+      if (event.isComposing) return;
+      const card = event.target.closest(".product-card");
+      if (card && event.target.matches(".multi-spec, .multi-quick-spec")) {
+        card.dataset.engravingSpecTouched = "true";
+        card.dataset.engravingAutoSpec = "";
+      }
       applyMultiQuickSpec(event);
       const productInput = event.target.closest(".multi-product");
       if (productInput) {
-        const card = productInput.closest(".product-card");
         card.querySelector(".multi-unit-price").value = "";
         syncMultiNingboProduct(card);
+        applyMultiEngravingMatch(card);
       }
     });
     els.multiProducts.addEventListener("change", (event) => {
+      const card = event.target.closest(".product-card");
+      if (card && event.target.matches(".multi-spec, .multi-quick-spec")) {
+        card.dataset.engravingSpecTouched = "true";
+        card.dataset.engravingAutoSpec = "";
+      }
       applyMultiQuickSpec(event);
       const productInput = event.target.closest(".multi-product");
       if (productInput) {
-        const card = productInput.closest(".product-card");
         card.querySelector(".multi-unit-price").value = "";
         syncMultiNingboProduct(card);
+        applyMultiEngravingMatch(card);
       }
     });
 

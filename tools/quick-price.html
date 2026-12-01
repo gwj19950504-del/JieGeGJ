@@ -560,7 +560,7 @@
     <section class="panel search-panel"><label for="query">产品关键词</label><div class="search-wrap"><input id="query" autocomplete="off" placeholder="例如 雪岩 / 拉丝 / 仿金属 / 星月石"><button id="clearSearchBtn" class="search-clear" type="button">清空</button><div id="suggestions" class="suggestions"></div></div><div class="quick-tags" id="quickTags"></div></section>
     <section id="results" class="results"><div class="panel empty">输入关键词后显示价格。比如输入“仿”会出现“仿金属”，点击后显示硬质、软质各规格的底价与最低售价。</div></section>
   </main>
-  <script src="product-data.js?v=20261104-1"></script>
+  <script src="product-data.js?v=20261201-1"></script>
   <script>
     const productData = window.JieGeProductData;
     const specs = productData.liujinSpecs;
@@ -713,13 +713,9 @@
       { style: '夯土D（窑变夯土）', specs: ['2800*560mm'], thickness: '3-5mm', price: 75 },
       { style: '夯土E（A7夯土）', specs: ['2800*1030mm'], thickness: '3-5mm', price: 75 }
     ];
-    const meteoriteBoardRows = [
-      { series: '砂岩系列', specs: [{ size:'1200*600', sales:130 }, { size:'2400*1200', sales:140 }] },
-      { series: '仿清水混凝土', specs: [{ size:'1200*600', sales:135 }, { size:'2400*1200', sales:150 }] }
-    ];
     const meililaiRows = productData.meililaiProductCatalog;
     const els = { query: document.querySelector('#query'), clearSearchBtn: document.querySelector('#clearSearchBtn'), suggestions: document.querySelector('#suggestions'), results: document.querySelector('#results'), quickTags: document.querySelector('#quickTags') };
-    const quickWordsDefault = ['鎏金板', 'NB柔岩板', '美利来', '混凝土', '陨石板', '雪岩', '美岩', '夯土板', '透光板', '坐凳', '拉丝', '洞石'];
+    const quickWordsDefault = ['鎏金板', '鎏金板雕刻', 'NB柔岩板', '美利来', '混凝土', '陨石板', '雪岩', '美岩', '夯土板', '透光板', '坐凳', '拉丝', '洞石'];
     function esc(value) { return String(value ?? '').replace(/[&<>"']/g, (ch) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch])); }
     function normalize(value) { return String(value || '').replace(/[\s（）()、/·-]+/g, '').toLowerCase(); }
     function money(value) { const num = Number(value); if (value === '' || value === null || value === undefined || Number.isNaN(num)) return String(value ?? ''); return Number.isInteger(num) ? String(num) : String(num).replace(/\.?0+$/, ''); }
@@ -731,32 +727,19 @@
       const main = note ? clean.slice(0, -note.length) : clean;
       return `${main}mm${note}`;
     }
-    const liujinMinimumPriceGroups = [
-      { 'hard-2440':85, 'hard-3050':85, 'soft-2440':95, 'soft-3000':95 },
-      { 'hard-2440':90, 'hard-3050':90, 'soft-2440':100, 'soft-3000':100 },
-      { 'hard-2440':95, 'hard-3050':95, 'soft-2440':110, 'soft-3000':110 },
-      { 'hard-2440':100, 'hard-3050':100, 'soft-2440':115, 'soft-3000':115 },
-      { 'hard-2440':115, 'hard-3050':115, 'soft-2440':125, 'soft-3000':125 },
-      { 'hard-2440':125, 'hard-3050':125, 'soft-2440':140, 'soft-3000':140 },
-      { 'hard-2440':220, 'hard-3050':220, 'soft-2440':235, 'soft-3000':235 },
-      { 'hard-2440':140 }
-    ];
-    function liujinMinimumPrice(groupIndex, key) {
-      return liujinMinimumPriceGroups[groupIndex]?.[key];
-    }
     function liujinEntries() {
       const specNames = { 'hard-2440':'硬质 1220*2440*6mm', 'hard-3050':'硬质 1220*3050*6mm', 'hard-600':'硬质 1200*600*6mm（按硬质短板底价）', 'soft-2440':'软质 1200*2440*2~3mm', 'soft-3000':'软质 1200*3000*2~3mm' };
       const order = ['hard-2440','hard-3050','soft-2440','soft-3000'];
-      return liujinSeriesPriceGroups.map((group, groupIndex) => ({ type:'liujin', title:group.names[0], aliases:group.names, warehouse:'浙江仓', category:'鎏金板', unit:'底价与最低售价 / 元每平', note:'款式：' + group.names.join('、') + '。销售不得低于规定最低成交价；特殊项目需审批。', rows:order.map((key) => ({ label:'款式 ' + group.names.join(' / ') + ' · 规格 ' + specNames[key], price:group.prices[key], minimumPrice:liujinMinimumPrice(groupIndex, key) })).filter((row) => row.price) }));
+      return liujinSeriesPriceGroups.map((group) => ({ type:'liujin', title:group.names[0], aliases:group.names, warehouse:'浙江仓', category:'鎏金板', unit:'底价与最低售价 / 元每平', note:'款式：' + group.names.join('、') + '。销售不得低于规定最低成交价；特殊项目需审批。', rows:order.map((key) => ({ label:'款式 ' + group.names.join(' / ') + ' · 规格 ' + specNames[key], price:group.prices[key], minimumPrice:group.minimum[key] })).filter((row) => row.price) }));
     }
     function liujinTableEntries() {
       const rows = [];
-      liujinSeriesPriceGroups.forEach((group, groupIndex) => {
+      liujinSeriesPriceGroups.forEach((group) => {
         const styles = group.names.join(' / ');
         const hardPrice = group.prices['hard-2440'] || group.prices['hard-3050'];
         const softPrice = group.prices['soft-2440'] || group.prices['soft-3000'];
-        if (hardPrice) rows.push({ label:styles, tag:'硬质', tagClass:'hard', subLabel:'1220*2440 / 3050mm', price:hardPrice, minimumPrice:liujinMinimumPrice(groupIndex, 'hard-2440') });
-        if (softPrice) rows.push({ label:styles, tag:'软质', tagClass:'soft', subLabel:'1200*2440 / 3000mm', price:softPrice, minimumPrice:liujinMinimumPrice(groupIndex, 'soft-2440') });
+        if (hardPrice) rows.push({ label:styles, tag:'硬质', tagClass:'hard', subLabel:group.prices['hard-3050'] ? '1220*2440 / 3050mm' : '1220*2440mm', price:hardPrice, minimumPrice:group.minimum['hard-2440'] });
+        if (softPrice) rows.push({ label:styles, tag:'软质', tagClass:'soft', subLabel:'1200*2440 / 3000mm', price:softPrice, minimumPrice:group.minimum['soft-2440'] });
       });
       return [{
         type:'liujin-table',
@@ -769,7 +752,15 @@
         rows
       }];
     }
-    function sandstoneEntries() { return [{ type:'sandstone', title:'砂岩板', aliases:['砂岩','砂岩板'], warehouse:'浙江仓', category:'砂岩板', note:'', rows:sandstoneSpecs.map((item) => ({ label:specLabel(item.label), price:item.defaultSqmPrice })) }]; }
+    function sandstoneRows(onlyCurrent) {
+      return sandstoneSpecs.slice().reverse().flatMap(spec => {
+        const label = specLabel(spec.label), rows = [];
+        if (!onlyCurrent || spec.minimum != null) rows.push({ label:'砂岩系列 · '+label, price:spec.defaultSqmPrice, minimumPrice:spec.minimum });
+        if (spec.flatPrice != null) rows.push({ label:'平板 · '+label, price:spec.flatPrice, minimumPrice:spec.flatMinimum });
+        return rows;
+      });
+    }
+    function sandstoneEntries() { return [{ type:'sandstone', title:'砂岩板', aliases:['砂岩','砂岩板'], warehouse:'浙江仓', category:'砂岩板', note:'', rows:sandstoneRows(false) }]; }
     function ningboEntries() { const map = new Map(); ningboProductCatalog.forEach((item) => { if (!map.has(item.name)) map.set(item.name, { type:'ningbo', title:item.name, aliases:[item.name, '宁波' + item.name, '柔岩板' + item.name], warehouse:'宁波仓', category:'柔岩板', unit:'单价 / 元每平', note:item.note || '打印+10元/平。', rows:[] }); const entry = map.get(item.name); item.specs.forEach((spec) => entry.rows.push({ label:'规格 ' + specLabel(spec), price:item.price })); }); return Array.from(map.values()); }
     function ningboTableEntries() {
       const rows = [];
@@ -948,24 +939,15 @@
       }];
     }
     function meteoriteBoardEntries() {
-      const rows = [];
-      meteoriteBoardRows.forEach((item) => {
-        item.specs.forEach((spec) => {
-          rows.push({
-            label:item.series + ' · 尺寸 ' + spec.size,
-            subLabel:'厚度 6mm',
-            price:spec.sales
-          });
-        });
-      });
+      const rows = sandstoneRows(true);
       return [{
         type:'meteorite',
         title:'陨石板价格表',
-        aliases:['陨石板', '陨石', '砂岩系列', '仿清水混凝土'],
+        aliases:['陨石板', '陨石', '砂岩系列', '陨石平板', '仿清水混凝土'],
         warehouse:'陨石板',
         category:'陨石板',
         unit:'销售底价 / 元每平',
-        note:'单位：元/㎡。以最新图片为准，只显示有销售底价的系列。',
+        note:'12月1日价表，单位：元/㎡。洞石、木纹及仿清水混凝土本期未列底价，请另行核价。',
         rows
       }];
     }
@@ -1005,7 +987,14 @@
         rows
       }];
     }
-    const priceEntries = [...liujinTableEntries(), ...liujinEntries(), ...sandstoneEntries(), ...ningboTableEntries(), ...ningboEntries(), ...concreteTableEntries(), ...concreteEntries(), ...cementBoardEntries(), ...meiyanEntries(), ...translucentBoardEntries(), ...translucentBenchEntries(), ...rammedEarthEntries(), ...meteoriteBoardEntries(), ...meililaiTableEntries(), ...meililaiEntries()];
+    function engravingEntries() {
+      const items=productData.engravingProducts;
+      const row=p=>({label:p.label,subLabel:p.series+' · 硬质 1220*2440*'+p.thickness+'mm',price:p.price});
+      const shared={warehouse:'浙江仓',category:'鎏金板雕刻',unit:'销售底价 / 元每平',note:'图案复杂，雕刻费另算。'};
+      return [{...shared,type:'engraving-table',title:'鎏金板雕刻价格表',aliases:['鎏金板雕刻','艺术板雕刻'],rows:items.map(row)},
+        ...items.map(p=>({...shared,type:'engraving',title:p.label,aliases:[p.name,p.code,p.series],rows:[row(p)]}))];
+    }
+    const priceEntries = [...liujinTableEntries(), ...liujinEntries(), ...engravingEntries(), ...sandstoneEntries(), ...ningboTableEntries(), ...ningboEntries(), ...concreteTableEntries(), ...concreteEntries(), ...cementBoardEntries(), ...meiyanEntries(), ...translucentBoardEntries(), ...translucentBenchEntries(), ...rammedEarthEntries(), ...meteoriteBoardEntries(), ...meililaiTableEntries(), ...meililaiEntries()];
     function scoreEntry(entry, query) { const q = normalize(query); if (!q) return 0; const hay = [entry.title, entry.warehouse, entry.category, ...entry.aliases].map(normalize); let score = 0; hay.forEach((text) => { if (!text) return; if (text === q) score = Math.max(score,100); else if (text.startsWith(q)) score = Math.max(score,80); else if (text.includes(q)) score = Math.max(score,60 - Math.min(text.indexOf(q),20)); else if (q.includes(text) && text.length >= 2) score = Math.max(score,45 + Math.min(text.length,20)); }); return score; }
     function searchScope(query) {
       const q = normalize(query);
@@ -1023,8 +1012,8 @@
     function matchingEntries(query) {
       const q = normalize(query);
       if (!q) return [];
-      const exactTable = priceEntries.filter(entry => ['meililai-table', 'liujin-table', 'concrete-table', 'ningbo-table'].includes(entry.type) && [entry.title, ...entry.aliases].map(normalize).includes(q));
-      if (exactTable.length && (q.includes('价格表') || ['鎏金板', 'nb柔岩板', '混凝土', 'mll', 'mll柔岩板', '美利来', '美丽来'].includes(q))) return exactTable;
+      const exactTable = priceEntries.filter(entry => ['engraving-table', 'meililai-table', 'liujin-table', 'concrete-table', 'ningbo-table'].includes(entry.type) && [entry.title, ...entry.aliases].map(normalize).includes(q));
+      if (exactTable.length && (q.includes('价格表') || ['鎏金板雕刻','艺术板雕刻','鎏金板', 'nb柔岩板', '混凝土', 'mll', 'mll柔岩板', '美利来', '美丽来'].includes(q))) return exactTable;
       const { term, source } = searchScope(query);
       return priceEntries.filter(entry => {
         if (source && !normalize(entry.warehouse + entry.title).includes(normalize(source))) return false;
