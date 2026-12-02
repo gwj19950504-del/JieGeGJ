@@ -98,7 +98,7 @@
       color: #64748b;
       font-size: 14px;
       background: #fff;
-      pointer-events: none;
+      pointer-events: auto;
     }
     .loading.hidden { display: none; }
     @media (max-width: 920px) {
@@ -296,7 +296,7 @@
 <body class="apple-shell">
   <div class="app">
     <aside class="sidebar">
-      <div class="brand" title="v2026.12.01.4"><div class="brand-symbol" aria-hidden="true">杰</div><h1>杰哥工具</h1><small class="brand-version">5.1 · 苹果风版</small><span class="build-version">v2026.12.01.4</span></div>
+      <div class="brand" title="v2026.12.02.1"><div class="brand-symbol" aria-hidden="true">杰</div><h1>杰哥工具</h1><small class="brand-version">5.1 · 苹果风版</small><span class="build-version">v2026.12.02.1</span></div>
       <nav class="nav" id="toolNav" aria-label="工具列表"></nav>
       <div class="sidebar-footer">日常开单工作台<br><span>开单 · 查价 · 排版</span></div>
     </aside>
@@ -389,7 +389,7 @@
     }
 
     const toolPaths = {"order-template":"tools/order-template.html","quote-generator":"tools/quote-generator.html","quick-price":"tools/quick-price.html","report-template":"tools/report-template.html","hole-1200":"tools/hole-1200.html","freight-gold":"tools/freight-gold.html","ningbo-weight":"tools/ningbo-weight.html","full-board-cut":"tools/full-board-cut.html","wall-panel":"tools/wall-panel.html","brick-layout":"tools/brick-layout.html","invoice-application":"tools/invoice-application.html","table-quote":"tools/table-quote.html"};
-    const toolPageVersion = '20261201-4';
+    const toolPageVersion = '20261202-1';
     const nav = document.getElementById('toolNav');
     const frameWrap = document.getElementById('frameWrap');
     const loading = document.getElementById('loading');
@@ -433,10 +433,13 @@
       if (frames[tool.id]) return frames[tool.id];
       const frame = document.createElement('iframe');
       frame.className = 'tool-frame hidden';
+      frame.inert = true;
       frame.title = tool.title;
       frame.allow = 'clipboard-read; clipboard-write';
       frame.src = toolPaths[tool.id] + '?v=' + encodeURIComponent(toolPageVersion);
       frame.addEventListener('load', function () {
+        frame.inert = false;
+        frame.dataset.loaded = '1';
         if (activeId === tool.id) loading.classList.add('hidden');
       });
       frameWrap.insertBefore(frame, loading);
@@ -470,11 +473,6 @@
       if (activeButton) activeButton.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }
 
-    frameWrap.addEventListener('load', function (event) {
-      if (event.target && event.target.classList && event.target.classList.contains('tool-frame')) {
-        event.target.dataset.loaded = '1';
-      }
-    }, true);
     renderNav();
     const initial = new URLSearchParams(location.search).get('tool') || tools[0].id;
     activate(tools.some(function (tool) { return tool.id === initial; }) ? initial : tools[0].id);
