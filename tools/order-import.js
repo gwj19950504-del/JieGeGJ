@@ -446,6 +446,12 @@
     }
     state.sourceOrderNo = header[1];
     state.warehouse = header[2].trim();
+    // The monthly sequence is part of the old order number, not a warehouse name or a new default.
+    const monthly = /^浙江仓(\d*[1-9]\d*)$/.exec(state.warehouse);
+    if (monthly) {
+      state.warehouse = '浙江仓';
+      addUnique(notices, '原单浙江仓月序号为 ' + monthly[1] + '，仅供核对；新单使用上方手填月序号。');
+    }
     state.greenCount = header[3] || '0';
     if (!state.warehouse) addUnique(errors, '标题中缺少仓库名称。');
 

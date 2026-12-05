@@ -398,6 +398,18 @@
     .warehouse-row {
       grid-column: 1 / -1;
     }
+    .warehouse-heading {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px 16px;
+      margin-bottom: 8px;
+    }
+    body.apple-ui[data-page="order-template"] .warehouse-heading .field-label {
+      gap: 8px;
+      margin: 0;
+    }
+    #zhejiangMonthSeq { width: 76px; max-width: 100%; }
 
     .sub-warehouse-row {
       grid-column: 1 / -1;
@@ -2416,7 +2428,13 @@
           <div class="form-grid">
             <div class="order-panel">
               <div class="warehouse-row">
-                <label class="field-label">发货仓库</label>
+                <div class="warehouse-heading">
+                  <span class="field-label">发货仓库</span>
+                  <label class="field-label" for="zhejiangMonthSeq" id="zhejiangMonthSeqField">
+                    浙江仓本月第几单
+                    <input id="zhejiangMonthSeq" type="text" inputmode="numeric" pattern="[0-9]*[1-9][0-9]*" maxlength="57" autocomplete="off" placeholder="选填">
+                  </label>
+                </div>
                 <div class="option-row warehouse-options">
                   <label class="option compact"><input type="radio" name="warehouse" value="浙江仓" checked><span>浙江仓</span></label>
                   <label class="option compact"><input type="radio" name="warehouse" value="宁波仓"><span>宁波仓</span></label>
@@ -3250,6 +3268,8 @@
     const els = {
       todayPill: document.querySelector("#todayPill"),
       orderIndex: document.querySelector("#orderIndex"),
+      zhejiangMonthSeq: document.querySelector("#zhejiangMonthSeq"),
+      zhejiangMonthSeqField: document.querySelector("#zhejiangMonthSeqField"),
       receiverRaw: document.querySelector("#receiverRaw"),
       receiverName: document.querySelector("#receiverName"),
       receiverPhone: document.querySelector("#receiverPhone"),
@@ -6331,11 +6351,20 @@
 
     function applyOrderValidation() {
       const error = orderValidationError();
-      els.copyBtn.disabled = Boolean(error);
+      const invalidMonthSeq = !els.zhejiangMonthSeq.validity.valid && !els.zhejiangMonthSeq.disabled;
+      els.copyBtn.disabled = Boolean(error) || invalidMonthSeq;
       const cementFreightError = isCementWarehouse() ? cementFreightQuestion().error : "";
       els.copyFreightQuestionBtn.disabled = Boolean(error || cementFreightError);
       els.copyOrderBestBtn.disabled = Boolean(error) || els.copyOrderBestBtn.dataset.pendingWeight === "1";
-      if (!error) return;
+      if (!error) {
+        if (invalidMonthSeq) {
+          const message = "浙江仓本月序号请填大于 0 的整数，或留空。";
+          els.formNotice.textContent = message;
+          els.formNotice.className = 'notice error';
+          if (!manualResultMode) els.result.textContent = message;
+        }
+        return;
+      }
       els.formNotice.textContent = error;
       els.formNotice.className = 'notice error';
       els.materialPreview.textContent = '待核对';
@@ -6352,6 +6381,12 @@
       const warehouse = currentWarehouse();
       const category = currentCategory();
       const isCement = category === "cement";
+      const isZhejiang = currentWarehouseGroup() === "浙江仓";
+      els.zhejiangMonthSeqField.classList.toggle("hidden", !isZhejiang);
+      els.zhejiangMonthSeq.disabled = !isZhejiang;
+      const monthSeqInvalid = isZhejiang && !els.zhejiangMonthSeq.validity.valid;
+      els.zhejiangMonthSeq.setAttribute("aria-invalid", String(monthSeqInvalid));
+      const warehouseHeading = isZhejiang && !monthSeqInvalid ? warehouse + els.zhejiangMonthSeq.value : warehouse;
       const isLiujin = category === "liujin";
       const isSandstone = category === "sandstone";
       const isConcrete = category === "songnuo";
@@ -6463,7 +6498,7 @@
       const receiverPart = receiverInfo ? `${xCode}-${receiverInfo}` : xCode;
 
       const lines = [
-        `${orderNo()}-${warehouse}：绿活-张苗苗${greenCount}：${receiverPart}，${deliveryPart}，货物明细：${built.detail}${cratePart}${processingPart}${promotionPart}${extraPart}${taxPart}${paymentDeductionPart}${dbPart}${kdPart}，合计：${money(total)}，付款方式：${els.payment.value.trim() || "未填写"}${paymentDetails.depositPart}${paymentDetails.allocationPart}，备注：${remark || "无"}`
+        `${orderNo()}-${warehouseHeading}：绿活-张苗苗${greenCount}：${receiverPart}，${deliveryPart}，货物明细：${built.detail}${cratePart}${processingPart}${promotionPart}${extraPart}${taxPart}${paymentDeductionPart}${dbPart}${kdPart}，合计：${money(total)}，付款方式：${els.payment.value.trim() || "未填写"}${paymentDetails.depositPart}${paymentDetails.allocationPart}，备注：${remark || "无"}`
       ];
       const freightHeader = ningboFreightHeader(freightLine, logistics);
       if (freightHeader) lines.unshift(freightHeader);
@@ -6627,6 +6662,7 @@
     }
 
     function fillDemo() {
+      els.zhejiangMonthSeq.value = "";
       clearOrderAutoAmounts();
       clearAliasInputs();
       window.OrderImportApp?.clear();
@@ -6670,6 +6706,7 @@
     }
 
     function fillNingboDemo() {
+      els.zhejiangMonthSeq.value = "";
       clearOrderAutoAmounts();
       clearAliasInputs(false);
       window.OrderImportApp?.clear();
@@ -6719,6 +6756,7 @@
     }
 
     function fillSongnuoDemo() {
+      els.zhejiangMonthSeq.value = "";
       clearOrderAutoAmounts();
       clearAliasInputs(false);
       window.OrderImportApp?.clear();
@@ -6793,6 +6831,7 @@
     }
 
     function resetForNextOrder() {
+      els.zhejiangMonthSeq.value = "";
       clearOrderAutoAmounts();
       clearAliasInputs();
       window.OrderImportApp?.clear();
@@ -7196,7 +7235,7 @@
     els.fillNingboBtn.addEventListener("click", fillNingboDemo);
     els.fillSongnuoBtn.addEventListener("click", fillSongnuoDemo);
   </script>
-  <script src="order-import.js?v=20261201-4"></script>
-  <script src="order-import-app.js?v=20261201-4"></script>
+  <script src="order-import.js?v=20261205-1"></script>
+  <script src="order-import-app.js?v=20261205-1"></script>
 </body>
 </html>

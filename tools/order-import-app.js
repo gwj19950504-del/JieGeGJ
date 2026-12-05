@@ -104,8 +104,10 @@
   }
   function fill(state, plan) {
     const newIndex=els.orderIndex.value;
+    const newZhejiangMonthSeq=els.zhejiangMonthSeq.value;
     resetForNextOrder();
     els.orderIndex.value=newIndex;
+    if (plan.group==='浙江仓') els.zhejiangMonthSeq.value=newZhejiangMonthSeq;
     normalControls().forEach(node=>{delete node.dataset.autoPrice;delete node.dataset.manualOverride;});
     choose('warehouse',plan.group);
     if(plan.group==='混凝土仓') choose('concreteWarehouse',state.warehouse);
