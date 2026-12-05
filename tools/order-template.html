@@ -2432,7 +2432,7 @@
                   <span class="field-label">发货仓库</span>
                   <label class="field-label" for="zhejiangMonthSeq" id="zhejiangMonthSeqField">
                     浙江仓本月第几单
-                    <input id="zhejiangMonthSeq" type="text" inputmode="numeric" pattern="[0-9]*[1-9][0-9]*" maxlength="57" autocomplete="off" placeholder="选填">
+                    <input id="zhejiangMonthSeq" type="text" inputmode="numeric" pattern="[0-9]*[1-9][0-9]*" maxlength="57" autocomplete="off" placeholder="选填" title="可手改；重置下一个时加 1，新月份从 1 开始。本浏览器记忆。">
                   </label>
                 </div>
                 <div class="option-row warehouse-options">
@@ -3964,6 +3964,47 @@
     function orderNo() {
       const index = Math.max(0, Number.parseInt(els.orderIndex.value || "0", 10) || 0);
       return `${orderPrefix()}${String(index).padStart(2, "0")}`;
+    }
+
+    // The stored value is the current editable order, not the last copied order.
+    const monthSeqKey = "jiege.order.zhejiang.month-sequence.v1";
+    let activeSeqMonth = "";
+    let rolledOverDraft = false;
+    function syncZhejiangSeqMonth() {
+      const now = new Date();
+      const month = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0");
+      if (activeSeqMonth === month) return false;
+      rolledOverDraft = activeSeqMonth !== ""; // A still-open old order must reset to 1, not 2.
+      activeSeqMonth = month;
+      let saved;
+      try { saved = JSON.parse(localStorage.getItem(monthSeqKey)); } catch { /* storage is optional */ }
+      const value = saved?.value;
+      els.zhejiangMonthSeq.value = saved?.month === month && typeof value === "string"
+        && value.length <= els.zhejiangMonthSeq.maxLength && (value === "" || /^\d*[1-9]\d*$/.test(value)) ? value : "1";
+      return true;
+    }
+    function saveZhejiangSeq() {
+      try { localStorage.setItem(monthSeqKey, JSON.stringify({month:activeSeqMonth, value:els.zhejiangMonthSeq.value})); }
+      catch { /* keep working in this page when browser storage is unavailable */ }
+    }
+    function startNextOrder() {
+      syncZhejiangSeqMonth();
+      if (currentWarehouseGroup() === "浙江仓") {
+        const field = els.zhejiangMonthSeq;
+        const seq = field.value;
+        if (!field.validity.valid) { calculate(); field.focus(); field.reportValidity(); return; }
+        if (!rolledOverDraft && seq) {
+          const next = String(BigInt(seq) + 1n).padStart(seq.length, "0");
+          if (next.length > field.maxLength) {
+            field.focus(); els.formNotice.className = "notice error";
+            els.formNotice.textContent = "月序号已达长度上限，请手动调整后再重置。"; return;
+          }
+          field.value = next;
+        }
+        rolledOverDraft = false;
+        saveZhejiangSeq();
+      }
+      resetForNextOrder();
     }
 
     function activeBoardSpecs() {
@@ -6376,6 +6417,7 @@
     }
 
     function calculate() {
+      syncZhejiangSeqMonth();
       const paymentDetails = syncOrderPaymentDetails();
       syncRemarkPresetAvailability();
       const warehouse = currentWarehouse();
@@ -6662,7 +6704,6 @@
     }
 
     function fillDemo() {
-      els.zhejiangMonthSeq.value = "";
       clearOrderAutoAmounts();
       clearAliasInputs();
       window.OrderImportApp?.clear();
@@ -6706,7 +6747,6 @@
     }
 
     function fillNingboDemo() {
-      els.zhejiangMonthSeq.value = "";
       clearOrderAutoAmounts();
       clearAliasInputs(false);
       window.OrderImportApp?.clear();
@@ -6756,7 +6796,6 @@
     }
 
     function fillSongnuoDemo() {
-      els.zhejiangMonthSeq.value = "";
       clearOrderAutoAmounts();
       clearAliasInputs(false);
       window.OrderImportApp?.clear();
@@ -6831,7 +6870,6 @@
     }
 
     function resetForNextOrder() {
-      els.zhejiangMonthSeq.value = "";
       clearOrderAutoAmounts();
       clearAliasInputs();
       window.OrderImportApp?.clear();
@@ -6971,6 +7009,22 @@
     // These fields belong to a shipment, not to the shared recipient/payment header.
     // Dynamic row nodes keep their event listeners; their mutable values are saved separately.
     const scopeSelectors = "input:is([name=warehouse],[name=cementWarehouse],[name=concreteWarehouse],[name=category])";
+    document.addEventListener("input", event => {
+      const input = event.target;
+      if (currentWarehouseGroup() !== "浙江仓" || input.closest("#orderImportSection") || input.matches(scopeSelectors)) return;
+      const seqEdit = input === els.zhejiangMonthSeq;
+      const entered = seqEdit ? input.value : null;
+      syncZhejiangSeqMonth();
+      rolledOverDraft = false;
+      if (seqEdit) {
+        input.value = entered;
+        if (input.validity.valid) saveZhejiangSeq();
+      }
+    }, true);
+    function refreshSeqOnReturn() { if (syncZhejiangSeqMonth()) calculate(); }
+    window.addEventListener("pageshow", refreshSeqOnReturn);
+    window.addEventListener("focus", refreshSeqOnReturn);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshSeqOnReturn(); });
     const scopeContainers = [els.additionalProducts, els.otherAdditionalProducts, els.cementAdditionalProducts,
       els.concreteAdditionalProducts, els.concretePromoRows, els.meililaiFeeRows, els.customFeeRows];
     const scopeFields = ":is(#liujinFields,#otherFields,#customFields,#customWarehousePanel,#songnuoFields,#cementFields,#zhejiangAccessorySection,#orderFeePair,#crateFeeWrap) :is(input,select,textarea), #freightAmount, [name=freightPay], #orderBestDestinationPickup, .remarkPreset, #remarkCustom";
@@ -7162,6 +7216,7 @@
     els.copyBtn.addEventListener("click", async () => {
       calculate();
       if (els.copyBtn.disabled) return;
+      if (currentWarehouseGroup() === "浙江仓") rolledOverDraft = false;
       const copyText = cleanLegacyOrderResult();
       try {
         await navigator.clipboard.writeText(copyText);
@@ -7229,13 +7284,13 @@
     // 离开编辑框再规范旧格式，避免输入过程中移动光标；复制兜底同样处理。
     els.result.addEventListener("blur", cleanLegacyOrderResult);
 
-    els.resetNextBtn.addEventListener("click", resetForNextOrder);
-    els.resetNextShortcutBtn.addEventListener("click", resetForNextOrder);
+    els.resetNextBtn.addEventListener("click", startNextOrder);
+    els.resetNextShortcutBtn.addEventListener("click", startNextOrder);
     els.fillDemoBtn.addEventListener("click", fillDemo);
     els.fillNingboBtn.addEventListener("click", fillNingboDemo);
     els.fillSongnuoBtn.addEventListener("click", fillSongnuoDemo);
   </script>
-  <script src="order-import.js?v=20261205-1"></script>
-  <script src="order-import-app.js?v=20261205-1"></script>
+  <script src="order-import.js?v=20261205-2"></script>
+  <script src="order-import-app.js?v=20261205-2"></script>
 </body>
 </html>

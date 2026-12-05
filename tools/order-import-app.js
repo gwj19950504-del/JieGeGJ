@@ -29,7 +29,7 @@
   function capture() {
     return {
       containers: dynamicIds.map(id => { const node = document.getElementById(id); return { node, children:Array.from(node.childNodes) }; }),
-      controls: normalControls().map(node => ({ node, value:node.value, checked:node.checked, disabled:node.disabled, readOnly:node.readOnly, options:node.tagName === 'SELECT' ? node.innerHTML : null })),
+      controls: normalControls().filter(node => node !== els.zhejiangMonthSeq).map(node => ({ node, value:node.value, checked:node.checked, disabled:node.disabled, readOnly:node.readOnly, options:node.tagName === 'SELECT' ? node.innerHTML : null })),
       datasets: Array.from(document.querySelectorAll('main *')).filter(node => !section.contains(node)).map(node => ({node, data:{...node.dataset}, className:node.getAttribute('class'), hidden:node.hidden})),
       hints: Array.from(document.querySelectorAll('.ningbo-hint, .catalog-product-note, .catalog-spec-label, #formNotice')).map(node=>({node,text:node.textContent})),
       manual:manualResultMode, result:els.result.innerHTML, scope:activeOrderScope, drafts:new Map(orderScopes), leifanReturnDraft,
@@ -104,10 +104,8 @@
   }
   function fill(state, plan) {
     const newIndex=els.orderIndex.value;
-    const newZhejiangMonthSeq=els.zhejiangMonthSeq.value;
     resetForNextOrder();
     els.orderIndex.value=newIndex;
-    if (plan.group==='浙江仓') els.zhejiangMonthSeq.value=newZhejiangMonthSeq;
     normalControls().forEach(node=>{delete node.dataset.autoPrice;delete node.dataset.manualOverride;});
     choose('warehouse',plan.group);
     if(plan.group==='混凝土仓') choose('concreteWarehouse',state.warehouse);
