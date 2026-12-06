@@ -606,6 +606,7 @@
   </main>
 
   <script src="cement-render.js?v=20260916-3"></script>
+  <script src="mm-watermark.js?v=20261107-3"></script>
   <script>
     const svg = document.querySelector('#svg');
     const fields = ['widthMm', 'heightMm', 'holes', 'diameter', 'columns', 'marginX', 'marginY'];
@@ -663,7 +664,6 @@
         return;
       }
 
-      const viewW = 1200;
       const boardX = 34;
       const boardY = 62;
       const maxBoardW = 780;
@@ -678,10 +678,13 @@
         return;
       }
 
-      const detailBoxX = 880;
+      const detailBoxX = boardX + boardW + 36;
       const detailBoxY = boardY;
       const detailBoxSize = 280;
-      const viewH = Math.max(boardY + boardH + 76, detailBoxY + detailBoxSize + 154);
+      const viewW = Math.ceil(detailBoxX + detailBoxSize + boardX);
+      // On narrow portrait panels the footer spans both columns, below all detail labels.
+      const footerY = Math.max(boardY + boardH, detailBoxY + 406) + 36;
+      const viewH = Math.ceil(footerY + 26);
       const detailCx = detailBoxX + detailBoxSize / 2;
       const detailCy = detailBoxY + detailBoxSize / 2;
       const detailR = Math.max(76, Math.min(104, materialRadius * 3.2));
@@ -698,30 +701,39 @@
         'hole-material',
       )).join('');
       const detailHoleMarkup = CementRender.hole(detailCx, detailCy, detailR, 'hole-material');
+      const watermark = globalThis.JieGeWatermarkSource;
+      const markH = boardW * 2522 / 1933;
+      const markY = boardY + (boardH - markH) / 2;
 
       materialPreviewSvg.innerHTML = `
         <title id="holeMaterialSvgTitle">水泥灰凹入圆孔排版预览</title>
         <desc id="holeMaterialSvgDesc">板材 ${materialLabel(widthMm)} × ${materialLabel(heightMm)} mm，${points.length} 个孔，孔径 ${materialLabel(diameter)} mm；右侧显示第一个孔的放大效果。</desc>
-        <defs>${CementRender.defs('hole-material')}</defs>
+        <defs>${CementRender.defs('hole-material')}
+          <clipPath id="hole-board-clip"><rect x="${boardX}" y="${boardY}" width="${boardW}" height="${boardH}"/></clipPath>
+        </defs>
         <rect x="0" y="0" width="${viewW}" height="${viewH}" fill="#ffffff"></rect>
         <text x="${boardX}" y="32" fill="#62626b" font-size="18" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">板块 ${materialLabel(widthMm)} × ${materialLabel(heightMm)} mm · ${points.length} 孔 · Ø${materialLabel(diameter)} mm</text>
         <rect x="${boardX}" y="${boardY}" width="${boardW}" height="${boardH}" fill="${CementRender.palette.board}" stroke="#5d6368" stroke-width="2"></rect>
+        ${watermark ? `<image href="${watermark}" x="${boardX}" y="${markY}" width="${boardW}" height="${markH}" opacity=".82" clip-path="url(#hole-board-clip)"/>` : ''}
         <g aria-label="${points.length}个凹入圆孔">${boardHoleMarkup}</g>
         <rect x="${detailBoxX}" y="${detailBoxY}" width="${detailBoxSize}" height="${detailBoxSize}" rx="18" fill="${CementRender.palette.board}"></rect>
         <g aria-label="第一个孔放大">${detailHoleMarkup}</g>
-        <text x="${boardX}" y="${boardY + boardH + 36}" fill="#62626b" font-size="16" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">孔位与上方尺寸示意图一致；圆孔保持实际比例。</text>
+        <text x="${boardX}" y="${footerY}" fill="#62626b" font-size="16" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">孔位与上方尺寸示意图一致；圆孔保持实际比例。</text>
         <text x="${detailBoxX}" y="${detailBoxY + 318}" fill="#1d1d1f" font-size="22" font-weight="700" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">单孔放大</text>
         <text x="${detailBoxX}" y="${detailBoxY + 348}" fill="#62626b" font-size="15" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">上缘阴影 · 下缘高光 · 孔底灰阶</text>
         <text x="${detailBoxX}" y="${detailBoxY + 380}" fill="#62626b" font-size="15" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">第 1 孔 · Ø${materialLabel(diameter)} mm</text>
         <text x="${detailBoxX}" y="${detailBoxY + 406}" fill="#62626b" font-size="15" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">距左 ${materialLabel(firstX)} mm · 距上 ${materialLabel(firstY)} mm</text>
       `;
       materialPreviewSvg.setAttribute('viewBox', `0 0 ${viewW} ${viewH}`);
+      materialPreviewSvg.setAttribute('width', viewW);
       materialPreviewSvg.setAttribute('height', viewH);
+      materialPreviewSvg.parentElement.style.maxWidth = `${Math.ceil(viewW * 1.35)}px`;
+      materialPreviewSvg.parentElement.style.marginInline = 'auto';
       materialPreviewSvg.parentElement.hidden = false;
       materialPreviewSvg.setAttribute('aria-hidden', 'false');
       materialPreviewSvg.setAttribute('data-hole-count', String(points.length));
-      copyMaterialPreview.disabled = false;
-      materialPreviewStatus.textContent = `已更新 ${points.length} 个孔的凹孔渲染。`;
+      copyMaterialPreview.disabled = !watermark;
+      materialPreviewStatus.textContent = watermark ? `已更新 ${points.length} 个孔的凹孔渲染。` : '原版水印未载入，请刷新后再复制。';
     }
 
     function draw() {
@@ -878,11 +890,11 @@
       setTimeout(() => URL.revokeObjectURL(url), 0);
     }
 
-    function svgToPngBlob() {
-      const width = Number(materialPreviewSvg.getAttribute('width'));
-      const height = Number(materialPreviewSvg.getAttribute('height'));
+    function svgToPngBlob(snapshot) {
+      const width = 2 * Number(materialPreviewSvg.getAttribute('width'));
+      const height = 2 * Number(materialPreviewSvg.getAttribute('height'));
       return new Promise((resolve, reject) => {
-        const url = URL.createObjectURL(materialPreviewBlob());
+        const url = URL.createObjectURL(snapshot);
         const image = new Image();
         image.onload = () => {
           try {
@@ -915,15 +927,16 @@
     async function copyMaterialPreviewImage() {
       if (copyMaterialPreview.disabled || !materialPreviewSvg.innerHTML.trim()) return;
       const fallbackSvg = materialPreviewBlob();
-      let png;
+      const pngReady = svgToPngBlob(fallbackSvg);
       try {
-        png = await svgToPngBlob();
         if (!navigator.clipboard || typeof navigator.clipboard.write !== 'function' || typeof ClipboardItem === 'undefined') {
           throw new Error('当前浏览器不支持图片剪贴板');
         }
-        await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
-        materialPreviewStatus.textContent = '已复制此图。';
+        // Start the clipboard write during the click, including on mobile Safari.
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngReady })]);
+        materialPreviewStatus.textContent = '已复制带水印的图片。';
       } catch (error) {
+        const png = await pngReady.catch(() => null);
         downloadMaterialPreview(png || fallbackSvg, png ? 'png' : 'svg');
         materialPreviewStatus.textContent = `图片复制不可用，已下载 ${png ? 'PNG' : 'SVG'} 图。`;
       }
