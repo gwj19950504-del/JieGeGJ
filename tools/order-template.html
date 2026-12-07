@@ -4753,7 +4753,8 @@
         </label>
       `).join("");
       document.querySelectorAll("input[name='logistics']").forEach((input) => input.addEventListener("change", () => {
-        if (input.checked && input.value === "百世" && canAutoFillBestFreight()) {
+        if (input.checked && (els.freightAmount.disabled || hideBestPrepaidAmount() || canAutoFillBestFreight())) {
+          delete els.freightAmount.dataset.bestOtherPayment;
           delete els.freightAmount.dataset.bestFreightFill;
           els.freightAmount.value = "";
         }
@@ -4848,7 +4849,7 @@
 
     function updateOrderBest(built, address, warehouse, isSupportedBoard) {
       const weightDataPending = Boolean(built.weightDataPending);
-      const show = warehouse === "浙江仓" && isSupportedBoard;
+      const show = warehouse === "浙江仓" && isSupportedBoard && !hideBestPrepaidAmount();
       els.orderBestSection.classList.toggle("hidden", !show);
       els.copyOrderBestBtn.dataset.pendingWeight = show && weightDataPending ? "1" : "";
       if (!show) return null;
@@ -4882,10 +4883,33 @@
         && currentLogistics() === "百世" && currentFreightPay() === "到付";
     }
 
+    function hideBestPrepaidAmount() {
+      return currentFreightPay() === "代付" && currentWarehouseGroup() === "浙江仓" && currentLogistics() === "百世";
+    }
+
+    function changeFreightPayment() {
+      if (currentWarehouseGroup() === "浙江仓" && currentLogistics() === "百世") {
+        // 两种付款方式不共用手填金额。旧单代付成本只在代付时参与 KD。
+        const field = els.freightAmount;
+        const next = field.dataset.bestOtherPayment;
+        if (field.dataset.bestFreightFill === "manual") field.dataset.bestOtherPayment = field.value;
+        else delete field.dataset.bestOtherPayment;
+        field.value = next ?? "";
+        if (next === undefined) delete field.dataset.bestFreightFill;
+        else field.dataset.bestFreightFill = "manual";
+      }
+      calculate();
+    }
+
     function syncBestFreightAmount(quote, quantitiesValid) {
       const field = els.freightAmount;
       const active = canAutoFillBestFreight();
-      els.bestFreightFillHint?.classList.toggle("hidden", !active);
+      const hidden = hideBestPrepaidAmount();
+      field.disabled = hidden;
+      field.classList.toggle("hidden", hidden);
+      els.bestFreightFillHint.classList.toggle("hidden", !active && !hidden);
+      els.bestFreightFillHint.textContent = hidden
+        ? "百世代付不显示金额。" : "百世到付自动填写；可手改，清空恢复自动。";
       if (!active) {
         if (field.dataset.bestFreightFill === "auto") {
           field.value = "";
@@ -4900,6 +4924,7 @@
     }
 
     function freightText() {
+      if (hideBestPrepaidAmount()) return "运费：百世代付";
       const logistics = currentLogistics();
       const pay = currentFreightPay();
       const amount = els.freightAmount.value.trim();
@@ -6444,7 +6469,7 @@
       els.copyBtn.disabled = Boolean(error) || invalidMonthSeq;
       const cementFreightError = isCementWarehouse() ? cementFreightQuestion().error : "";
       els.copyFreightQuestionBtn.disabled = Boolean(error || cementFreightError);
-      els.copyOrderBestBtn.disabled = Boolean(error) || els.copyOrderBestBtn.dataset.pendingWeight === "1";
+      els.copyOrderBestBtn.disabled = Boolean(error) || hideBestPrepaidAmount() || els.copyOrderBestBtn.dataset.pendingWeight === "1";
       if (!error) {
         if (invalidMonthSeq) {
           const message = els.warehouseMonthLabel.textContent + "请填大于 0 的整数，或留空。";
@@ -6643,7 +6668,8 @@
         els.formNotice.textContent = "宁波仓按匹配规格计算材料费；KD 会扣除材料费、包装费、加工费、税金、扣点和代付运费；不写 DB，运费询价在下方单独生成。";
         els.formNotice.className = "notice";
       } else if (currentFreightPay() === "代付" && freightAmount > 0) {
-        els.formNotice.textContent = `KD 已扣除附加工艺 ${money(extraAmount)}、代付运费 ${money(freightAmount)}、税金 ${money(taxAmount)} 和扣点 ${money(paymentDeduction)}。到付运费不会从 KD 中扣除。`;
+        const freightNote = hideBestPrepaidAmount() ? "原单百世代付运费" : `代付运费 ${money(freightAmount)}`;
+        els.formNotice.textContent = `KD 已扣除附加工艺 ${money(extraAmount)}、${freightNote}、税金 ${money(taxAmount)} 和扣点 ${money(paymentDeduction)}。到付运费不会从 KD 中扣除。`;
         els.formNotice.className = "notice";
       } else {
         els.formNotice.textContent = "KD 会扣除材料费、木箱费、附加工艺、税金和扣点；跨越、货拉拉不代收 DB，DB 写进开单明细并扣 KD；其它物流的 DB 单独放在运费明细下方且不扣 KD；自提不写 DB。";
@@ -6708,6 +6734,7 @@
       }
       if (els.freightAmount.dataset.bestFreightFill === 'auto') els.freightAmount.value = '';
       delete els.freightAmount.dataset.bestFreightFill;
+      delete els.freightAmount.dataset.bestOtherPayment;
       delete els.promotionFee.dataset.leifanFee;
       els.promotionFee.readOnly = false;
     }
@@ -7158,7 +7185,7 @@
     document.querySelectorAll("input[name='greenCount']").forEach((input) => input.addEventListener("change", calculate));
     document.querySelectorAll("input[name='xCode']").forEach((input) => input.addEventListener("change", calculate));
 
-    document.querySelectorAll("input[name='freightPay']").forEach((input) => input.addEventListener("change", calculate));
+    document.querySelectorAll("input[name='freightPay']").forEach((input) => input.addEventListener("change", changeFreightPayment));
     document.querySelectorAll("input[name='paymentMethod'], input[name='paymentChannel']").forEach((input) => input.addEventListener("change", syncPaymentFromChoices));
     els.payment.addEventListener("input", () => {
       manualResultMode = false;
@@ -7224,7 +7251,7 @@
       setRepairAgentExpanded(els.repairAgentToggleButton.getAttribute("aria-expanded") !== "true");
     });
     document.querySelectorAll("input, textarea, select").forEach((input) => {
-      if (input.closest('#orderImportSection') || input.matches(scopeSelectors)) return;
+      if (input.closest('#orderImportSection') || input.matches(scopeSelectors) || input.matches('[name=freightPay],[name=logistics]')) return;
       input.addEventListener("input", () => {
         if (input === els.crateFee && isNingboWarehouseActive()) {
           if (input.value.trim() === "") {
