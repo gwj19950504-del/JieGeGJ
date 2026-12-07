@@ -4052,7 +4052,7 @@
         field.value = next;
       }
       saveWarehouseSeq();
-      resetForNextOrder();
+      resetForNextOrder({ keepWarehouse: true });
     }
 
     function activeBoardSpecs() {
@@ -6913,7 +6913,7 @@
       calculate();
     }
 
-    function resetForNextOrder() {
+    function resetForNextOrder({ keepWarehouse = false } = {}) {
       clearOrderAutoAmounts();
       clearAliasInputs();
       window.OrderImportApp?.clear();
@@ -6926,8 +6926,10 @@
       els.orderIndex.value = currentIndex > 0 ? currentIndex + 1 : "";
       setGreenCount("");
       setXCode("X");
-      document.querySelector("input[name='warehouse'][value='浙江仓']").checked = true;
-      document.querySelector("input[name='concreteWarehouse'][value='松诺']").checked = true;
+      // Old-order import starts from the original defaults. A manual reset stays at the shipping location.
+      if (!keepWarehouse) document.querySelector("input[name='warehouse'][value='浙江仓']").checked = true;
+      if (!isConcreteWarehouse()) document.querySelector("input[name='concreteWarehouse'][value='松诺']").checked = true;
+      if (!isCementWarehouse()) document.querySelector("input[name='cementWarehouse'][value='苏州仓']").checked = true;
       document.querySelector("input[name='freightPay'][value='到付']").checked = true;
       document.querySelector("input[name='category'][value='liujin']").checked = true;
       renderSpecOptions();
@@ -6955,7 +6957,6 @@
       els.waterproofCoating.checked = false;
       els.wearCoating.checked = false;
       renderOtherAdditionalProducts();
-      document.querySelector("input[name='cementWarehouse'][value='苏州仓']").checked = true;
       setCementProductCount(1);
       els.cementProductName.value = "";
       els.cementSpecText.value = "";
@@ -6996,6 +6997,11 @@
       els.concrete168HangingHoleQty.value = "";
       els.concrete168HangingPartEnabled.checked = false;
       els.concrete168HangingPartQty.value = "";
+      if (isConcreteWarehouse()) {
+        syncConcreteSpecText();
+        syncSongnuoHoleUnitPrice(true);
+        syncConcreteEdgeUnitPrice(true);
+      }
       els.concretePromoRows.querySelectorAll(".concrete-fee-row").forEach((row, index) => {
         if (index > 0) row.remove();
       });
