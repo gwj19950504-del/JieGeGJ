@@ -430,7 +430,7 @@
       return result();
     }
 
-    const orderPattern = /\d{6,14}-[^\n：:]{1,60}[：:]\s*绿活-张苗苗\d*\s*[：:]/g;
+    const orderPattern = /\d{6,14}-[^\n：:]{1,121}[：:]\s*绿活-张苗苗\d*\s*[：:]/g;
     const orderStarts = Array.from(source.matchAll(orderPattern));
     if (orderStarts.length === 0) {
       addUnique(errors, '未识别到“单号-仓库：绿活-张苗苗X：”开单标题。');
@@ -439,7 +439,7 @@
     if (orderStarts.length > 1) addUnique(errors, '检测到两张或多张订单，请每次只粘贴一张。');
 
     const firstStart = orderStarts[0];
-    const header = firstStart[0].match(/^(\d{6,14})-([^\n：:]{1,60})[：:]\s*绿活-张苗苗(\d*)\s*[：:]$/);
+    const header = firstStart[0].match(/^(\d{6,14})-([^\n：:]{1,121})[：:]\s*绿活-张苗苗(\d*)\s*[：:]$/);
     if (!header) {
       addUnique(errors, '开单标题结构无法识别。');
       return result();
@@ -447,11 +447,15 @@
     state.sourceOrderNo = header[1];
     state.warehouse = header[2].trim();
     // The monthly sequence is part of the old order number, not a warehouse name or a new default.
-    const monthly = /^浙江仓(\d*[1-9]\d*)$/.exec(state.warehouse);
+    const custom = /^(.+)（第(\d*[1-9]\d*)单）$/.exec(state.warehouse);
+    const monthly = custom || /^(浙江仓|宁波仓|美利来仓|松诺仓|168仓|苏州仓|华中仓|淮海仓|昌盛仓)(\d*[1-9]\d*)$/.exec(state.warehouse);
     if (monthly) {
-      state.warehouse = '浙江仓';
-      addUnique(notices, '原单浙江仓月序号为 ' + monthly[1] + '，仅供核对；新单使用上方当前月序号，可手动修改。');
+      const aliases = { '美利来仓': '美利来', '松诺仓': '松诺', '168仓': '168' };
+      state.warehouse = custom ? monthly[1] : aliases[monthly[1]] || monthly[1];
+      if (custom) state.customWarehouse = true;
+      addUnique(notices, '原单' + monthly[1] + '月序号为 ' + monthly[2] + '，仅供核对；新单使用上方当前月序号，可手动修改。');
     }
+    if (state.warehouse.length > 60) addUnique(errors, '仓库名称过长，请核对原单。');
     state.greenCount = header[3] || '0';
     if (!state.warehouse) addUnique(errors, '标题中缺少仓库名称。');
 

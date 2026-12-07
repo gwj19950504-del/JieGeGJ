@@ -409,7 +409,32 @@
       gap: 8px;
       margin: 0;
     }
-    #zhejiangMonthSeq { width: 76px; max-width: 100%; }
+    .order-numbers {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+      gap: 12px;
+    }
+    .order-numbers input { width: 100%; min-width: 0; }
+    .compact-order-row .option input { margin: 0; }
+    body.apple-ui[data-page="order-template"] .order-panel .compact-order-row {
+      grid-template-columns: 210px 300px 224px minmax(150px, 1fr);
+    }
+    @media (max-width: 1100px) {
+      body.apple-ui[data-page="order-template"] .order-panel .compact-order-row {
+        grid-template-columns: 210px 280px minmax(210px, 1fr);
+      }
+    }
+    @media (max-width: 850px) {
+      body.apple-ui[data-page="order-template"] .order-panel .compact-order-row {
+        grid-template-columns: 210px minmax(0, 1fr);
+      }
+      .compact-order-row > :nth-child(3) { grid-column: 1 / -1; }
+    }
+    @media (max-width: 760px) {
+      body.apple-ui[data-page="order-template"] .order-panel .compact-order-row {
+        grid-template-columns: minmax(0, 1fr) !important;
+      }
+    }
 
     .sub-warehouse-row {
       grid-column: 1 / -1;
@@ -547,9 +572,7 @@
         min-width: 46px;
       }
 
-      .reset-next-field .field-label {
-        display: block;
-      }
+      body.apple-ui[data-page="order-template"] .reset-next-field .field-label { display: none; }
     }
 
     @media (max-width: 850px) {
@@ -2430,10 +2453,6 @@
               <div class="warehouse-row">
                 <div class="warehouse-heading">
                   <span class="field-label">发货仓库</span>
-                  <label class="field-label" for="zhejiangMonthSeq" id="zhejiangMonthSeqField">
-                    浙江仓本月第几单
-                    <input id="zhejiangMonthSeq" type="text" inputmode="numeric" pattern="[0-9]*[1-9][0-9]*" maxlength="57" autocomplete="off" placeholder="选填" title="可手改；重置下一个时加 1，新月份从 1 开始。本浏览器记忆。">
-                  </label>
                 </div>
                 <div class="option-row warehouse-options">
                   <label class="option compact"><input type="radio" name="warehouse" value="浙江仓" checked><span>浙江仓</span></label>
@@ -2464,9 +2483,15 @@
               </div>
 
               <div class="compact-order-row">
-                <div class="compact-order-field">
-                  <label class="field-label" for="orderIndex">当日第几单</label>
-                  <input id="orderIndex" type="number" min="1" step="1" inputmode="numeric" placeholder="4">
+                <div class="order-numbers">
+                  <div class="compact-order-field">
+                    <label class="field-label" for="orderIndex">当日第几单</label>
+                    <input id="orderIndex" type="number" min="1" step="1" inputmode="numeric" placeholder="4">
+                  </div>
+                  <div class="compact-order-field">
+                    <label class="field-label" for="warehouseMonthSeq" id="warehouseMonthLabel">本仓月序号</label>
+                    <input id="warehouseMonthSeq" type="text" inputmode="numeric" pattern="[0-9]*[1-9][0-9]*" maxlength="57" autocomplete="off" placeholder="选填" title="本仓本月第几单，可手改；重置下一个时加 1，新月份从 1 开始。本浏览器记忆。">
+                  </div>
                 </div>
                 <div class="compact-order-field">
                   <label class="field-label">张苗苗数字</label>
@@ -3268,8 +3293,8 @@
     const els = {
       todayPill: document.querySelector("#todayPill"),
       orderIndex: document.querySelector("#orderIndex"),
-      zhejiangMonthSeq: document.querySelector("#zhejiangMonthSeq"),
-      zhejiangMonthSeqField: document.querySelector("#zhejiangMonthSeqField"),
+      warehouseMonthSeq: document.querySelector("#warehouseMonthSeq"),
+      warehouseMonthLabel: document.querySelector("#warehouseMonthLabel"),
       receiverRaw: document.querySelector("#receiverRaw"),
       receiverName: document.querySelector("#receiverName"),
       receiverPhone: document.querySelector("#receiverPhone"),
@@ -3967,43 +3992,66 @@
     }
 
     // The stored value is the current editable order, not the last copied order.
-    const monthSeqKey = "jiege.order.zhejiang.month-sequence.v1";
-    let activeSeqMonth = "";
-    let rolledOverDraft = false;
-    function syncZhejiangSeqMonth() {
+    const monthSeqKey = warehouse => warehouse === "浙江仓"
+      ? "jiege.order.zhejiang.month-sequence.v1"
+      : "jiege.order.month-sequence.v1." + warehouse;
+    const monthDrafts = new Map();
+    let activeMonthDraft;
+    function numberedWarehouseName(warehouse) {
+      return warehouse.endsWith("仓") ? warehouse : warehouse + "仓";
+    }
+    function syncWarehouseMonth() {
       const now = new Date();
       const month = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0");
-      if (activeSeqMonth === month) return false;
-      rolledOverDraft = activeSeqMonth !== ""; // A still-open old order must reset to 1, not 2.
-      activeSeqMonth = month;
-      let saved;
-      try { saved = JSON.parse(localStorage.getItem(monthSeqKey)); } catch { /* storage is optional */ }
-      const value = saved?.value;
-      els.zhejiangMonthSeq.value = saved?.month === month && typeof value === "string"
-        && value.length <= els.zhejiangMonthSeq.maxLength && (value === "" || /^\d*[1-9]\d*$/.test(value)) ? value : "1";
+      // Use the actual subwarehouse, but never store a free-text custom warehouse name.
+      const warehouse = logisticsWarehouseKey();
+      const field = els.warehouseMonthSeq;
+      let draft = monthDrafts.get(warehouse);
+      if (draft?.month !== month) {
+        let saved;
+        try { saved = JSON.parse(localStorage.getItem(monthSeqKey(warehouse))); } catch { /* optional */ }
+        const value = saved?.value;
+        const usable = saved?.month === month && typeof value === "string"
+          && value.length <= field.maxLength && (value === "" || /^\d*[1-9]\d*$/.test(value));
+        draft = { warehouse, month, value: usable ? value : "1", rolledOver: Boolean(draft) && !usable };
+        monthDrafts.set(warehouse, draft);
+      }
+      if (activeMonthDraft === draft) return false;
+      activeMonthDraft = draft;
+      field.value = draft.value;
+      els.warehouseMonthLabel.textContent = numberedWarehouseName(warehouse) + "月序号";
       return true;
     }
-    function saveZhejiangSeq() {
-      try { localStorage.setItem(monthSeqKey, JSON.stringify({month:activeSeqMonth, value:els.zhejiangMonthSeq.value})); }
+    function saveWarehouseSeq() {
+      const field = els.warehouseMonthSeq;
+      activeMonthDraft.value = field.value;
+      activeMonthDraft.rolledOver = false;
+      if (!field.validity.valid) return;
+      const { warehouse, month, value } = activeMonthDraft;
+      try { localStorage.setItem(monthSeqKey(warehouse), JSON.stringify({month, value})); }
       catch { /* keep working in this page when browser storage is unavailable */ }
     }
+    function orderWarehouseHeading(warehouse) {
+      const field = els.warehouseMonthSeq;
+      if (!field.value || !field.validity.valid) return warehouse;
+      // A custom warehouse name can itself end in digits or match a built-in name.
+      if (isCustomWarehouse()) return warehouse + "（第" + field.value + "单）";
+      return numberedWarehouseName(warehouse) + field.value;
+    }
     function startNextOrder() {
-      syncZhejiangSeqMonth();
-      if (currentWarehouseGroup() === "浙江仓") {
-        const field = els.zhejiangMonthSeq;
-        const seq = field.value;
-        if (!field.validity.valid) { calculate(); field.focus(); field.reportValidity(); return; }
-        if (!rolledOverDraft && seq) {
-          const next = String(BigInt(seq) + 1n).padStart(seq.length, "0");
-          if (next.length > field.maxLength) {
-            field.focus(); els.formNotice.className = "notice error";
-            els.formNotice.textContent = "月序号已达长度上限，请手动调整后再重置。"; return;
-          }
-          field.value = next;
+      syncWarehouseMonth();
+      const field = els.warehouseMonthSeq;
+      const seq = field.value;
+      if (!field.validity.valid) { calculate(); field.focus(); field.reportValidity(); return; }
+      if (!activeMonthDraft.rolledOver && seq) {
+        const next = String(BigInt(seq) + 1n).padStart(seq.length, "0");
+        if (next.length > field.maxLength) {
+          field.focus(); els.formNotice.className = "notice error";
+          els.formNotice.textContent = "月序号已达长度上限，请手动调整后再重置。"; return;
         }
-        rolledOverDraft = false;
-        saveZhejiangSeq();
+        field.value = next;
       }
+      saveWarehouseSeq();
       resetForNextOrder();
     }
 
@@ -6392,14 +6440,14 @@
 
     function applyOrderValidation() {
       const error = orderValidationError();
-      const invalidMonthSeq = !els.zhejiangMonthSeq.validity.valid && !els.zhejiangMonthSeq.disabled;
+      const invalidMonthSeq = !els.warehouseMonthSeq.validity.valid;
       els.copyBtn.disabled = Boolean(error) || invalidMonthSeq;
       const cementFreightError = isCementWarehouse() ? cementFreightQuestion().error : "";
       els.copyFreightQuestionBtn.disabled = Boolean(error || cementFreightError);
       els.copyOrderBestBtn.disabled = Boolean(error) || els.copyOrderBestBtn.dataset.pendingWeight === "1";
       if (!error) {
         if (invalidMonthSeq) {
-          const message = "浙江仓本月序号请填大于 0 的整数，或留空。";
+          const message = els.warehouseMonthLabel.textContent + "请填大于 0 的整数，或留空。";
           els.formNotice.textContent = message;
           els.formNotice.className = 'notice error';
           if (!manualResultMode) els.result.textContent = message;
@@ -6417,18 +6465,14 @@
     }
 
     function calculate() {
-      syncZhejiangSeqMonth();
+      syncWarehouseMonth();
       const paymentDetails = syncOrderPaymentDetails();
       syncRemarkPresetAvailability();
       const warehouse = currentWarehouse();
       const category = currentCategory();
       const isCement = category === "cement";
-      const isZhejiang = currentWarehouseGroup() === "浙江仓";
-      els.zhejiangMonthSeqField.classList.toggle("hidden", !isZhejiang);
-      els.zhejiangMonthSeq.disabled = !isZhejiang;
-      const monthSeqInvalid = isZhejiang && !els.zhejiangMonthSeq.validity.valid;
-      els.zhejiangMonthSeq.setAttribute("aria-invalid", String(monthSeqInvalid));
-      const warehouseHeading = isZhejiang && !monthSeqInvalid ? warehouse + els.zhejiangMonthSeq.value : warehouse;
+      els.warehouseMonthSeq.setAttribute("aria-invalid", String(!els.warehouseMonthSeq.validity.valid));
+      const warehouseHeading = orderWarehouseHeading(warehouse);
       const isLiujin = category === "liujin";
       const isSandstone = category === "sandstone";
       const isConcrete = category === "songnuo";
@@ -7011,17 +7055,17 @@
     const scopeSelectors = "input:is([name=warehouse],[name=cementWarehouse],[name=concreteWarehouse],[name=category])";
     document.addEventListener("input", event => {
       const input = event.target;
-      if (currentWarehouseGroup() !== "浙江仓" || input.closest("#orderImportSection") || input.matches(scopeSelectors)) return;
-      const seqEdit = input === els.zhejiangMonthSeq;
+      if (input.closest("#orderImportSection") || input.matches(scopeSelectors)) return;
+      const seqEdit = input === els.warehouseMonthSeq;
       const entered = seqEdit ? input.value : null;
-      syncZhejiangSeqMonth();
-      rolledOverDraft = false;
+      syncWarehouseMonth();
+      activeMonthDraft.rolledOver = false;
       if (seqEdit) {
         input.value = entered;
-        if (input.validity.valid) saveZhejiangSeq();
+        saveWarehouseSeq();
       }
     }, true);
-    function refreshSeqOnReturn() { if (syncZhejiangSeqMonth()) calculate(); }
+    function refreshSeqOnReturn() { if (syncWarehouseMonth()) calculate(); }
     window.addEventListener("pageshow", refreshSeqOnReturn);
     window.addEventListener("focus", refreshSeqOnReturn);
     document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshSeqOnReturn(); });
@@ -7216,7 +7260,7 @@
     els.copyBtn.addEventListener("click", async () => {
       calculate();
       if (els.copyBtn.disabled) return;
-      if (currentWarehouseGroup() === "浙江仓") rolledOverDraft = false;
+      activeMonthDraft.rolledOver = false;
       const copyText = cleanLegacyOrderResult();
       try {
         await navigator.clipboard.writeText(copyText);
@@ -7290,7 +7334,7 @@
     els.fillNingboBtn.addEventListener("click", fillNingboDemo);
     els.fillSongnuoBtn.addEventListener("click", fillSongnuoDemo);
   </script>
-  <script src="order-import.js?v=20261205-2"></script>
-  <script src="order-import-app.js?v=20261205-2"></script>
+  <script src="order-import.js?v=20261207-2"></script>
+  <script src="order-import-app.js?v=20261207-2"></script>
 </body>
 </html>

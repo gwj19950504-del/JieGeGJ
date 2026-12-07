@@ -29,7 +29,7 @@
   function capture() {
     return {
       containers: dynamicIds.map(id => { const node = document.getElementById(id); return { node, children:Array.from(node.childNodes) }; }),
-      controls: normalControls().filter(node => node !== els.zhejiangMonthSeq).map(node => ({ node, value:node.value, checked:node.checked, disabled:node.disabled, readOnly:node.readOnly, options:node.tagName === 'SELECT' ? node.innerHTML : null })),
+      controls: normalControls().filter(node => node !== els.warehouseMonthSeq).map(node => ({ node, value:node.value, checked:node.checked, disabled:node.disabled, readOnly:node.readOnly, options:node.tagName === 'SELECT' ? node.innerHTML : null })),
       datasets: Array.from(document.querySelectorAll('main *')).filter(node => !section.contains(node)).map(node => ({node, data:{...node.dataset}, className:node.getAttribute('class'), hidden:node.hidden})),
       hints: Array.from(document.querySelectorAll('.ningbo-hint, .catalog-product-note, .catalog-spec-label, #formNotice')).map(node=>({node,text:node.textContent})),
       manual:manualResultMode, result:els.result.innerHTML, scope:activeOrderScope, drafts:new Map(orderScopes), leifanReturnDraft,
@@ -63,7 +63,7 @@
     if (!state.products.length || state.products.length > 5) throw new Error('现有开单表单支持1至5个产品，请只粘贴对应的一张完整订单。');
     const notices=[];
     if(state.extraLines?.length)notices.push('以下原文未自动计入费用，请在上方补充核对：\n'+state.extraLines.join('\n'));
-    let group = state.warehouse;
+    let group = state.customWarehouse ? '自选仓' : state.warehouse;
     let category = 'other';
     let specKeys = [];
     if (['松诺','168'].includes(group)) { group='混凝土仓'; category='songnuo'; }
@@ -214,7 +214,7 @@
     if(source===appliedText){preview.textContent='这份原文已处理，不会重复覆盖你修改的数量或金额；需要再次还原请点击“重新识别”。';return;}
     confirmBox.hidden=true;
     const result=window.OrderImportCore.parse(source);
-    categoryWrap.hidden=result.state?.warehouse!=='浙江仓';
+    categoryWrap.hidden=Boolean(result.state?.customWarehouse) || result.state?.warehouse!=='浙江仓';
     if(!result.ok){preview.textContent='暂不能回填，当前开单未改变：\n'+result.errors.join('\n');return;}
     let plan;
     try {plan=preflight(result.state);} catch(error){preview.textContent='暂不能回填，当前开单未改变：\n'+error.message;return;}
