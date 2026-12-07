@@ -3,17 +3,18 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="invoice-build" content="20261029-1a">
+  <meta name="invoice-build" content="20261207-1">
   <link rel="icon" href="data:,">
   <title>开票申请 · 杰哥工具</title>
   <link rel="stylesheet" href="apple-ui.css?v=20261027-2">
-  <link rel="stylesheet" href="invoice.css?v=20261121-1">
+  <link rel="stylesheet" href="invoice.css?v=20261207-1">
 </head>
 <body class="apple-ui" data-page="invoice-application">
   <main>
     <header class="topbar">
-      <div><h1>开票申请</h1><p class="subtitle">选开票主体，原文粘贴客户资料，自动组合申请文字。</p></div>
-      <div class="header-meta"><span class="pill">开票申请</span></div>
+      <h1>开票申请</h1>
+      <button type="button" id="nextTopBtn" data-next-application>下一份申请</button>
+      <p class="subtitle">选开票主体，原文粘贴客户资料，自动组合申请文字。</p>
     </header>
     <div class="invoice-layout">
       <section class="panel form-panel" aria-label="开票申请填写区">
@@ -94,7 +95,7 @@
         <div class="preview-heading"><div><div class="section-heading"><span class="step">04</span><h2>申请文字</h2></div><p class="hint">核对后，一键复制发送</p></div><span class="type-badge" id="typeBadge">普票</span></div>
         <div id="validation" class="validation" role="status"></div>
         <textarea id="result" readonly aria-label="完整申请文字" spellcheck="false" placeholder="选择主体并填写客户资料、商品名称、数量和总金额后，这里会显示完整申请。"></textarea>
-        <div class="copy-actions"><button type="button" id="copyInvoiceBtn" disabled>复制申请文字</button><button type="button" class="secondary" id="nextBtn">下一份申请</button></div>
+        <div class="copy-actions"><button type="button" id="copyInvoiceBtn" disabled>复制申请文字</button><button type="button" class="secondary" id="nextBtn" data-next-application>下一份申请</button></div>
         <button type="button" class="secondary" id="manualCopiedBtn" hidden>已手动复制，登记本单编号</button>
         <p id="copyStatus" class="copy-status" role="status" aria-live="polite"></p>
         <div class="local-note"><strong>仅在本机处理</strong><p>客户资料不上传、不保存。仅月度流水号保存在当前浏览器，不跨电脑、浏览器或手机同步。</p><p>首次使用请按已有申请校正流水号。编号仅用于申请，不代表发票已开具。</p></div>
@@ -102,6 +103,6 @@
     </div>
   </main>
   <script src="invoice-core.js?v=20261029-1"></script>
-  <script src="invoice-app.js?v=20261029-1"></script>
+  <script src="invoice-app.js?v=20261207-1"></script>
 </body>
 </html>

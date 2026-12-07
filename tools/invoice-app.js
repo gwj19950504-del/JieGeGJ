@@ -2,6 +2,7 @@
   'use strict';
   const core = window.InvoiceCore;
   const byId = id => document.getElementById(id);
+  const nextButtons = document.querySelectorAll('[data-next-application]');
   const ledgerKey = 'jiege.invoice-preview.monthly-sequence.v1';
   let mode = 'individual';
   let committed = null;
@@ -74,6 +75,7 @@
     byId('validation').textContent = errors.length ? (hasData ? errors.join('；') : '粘贴客户资料并填写开票明细后生成。') : '申请已生成，客户资料按原文保留，请核对后复制。';
     byId('validation').classList.toggle('invalid', hasData && errors.length > 0);
     byId('copyInvoiceBtn').disabled = copyBusy || errors.length > 0;
+    nextButtons.forEach(button => { button.disabled = copyBusy; });
     byId('sequenceHint').textContent = committed
       ? `本单编号 ${committed.month.slice(-2)}-${String(committed.sequence).padStart(3, '0')} 已登记。重复复制不递增；新单请点“下一份申请”。`
       : '三家共用月度流水号，复制成功后登记；本月首次使用可按已有申请校正编号。';
@@ -106,7 +108,6 @@
     }
     copyBusy = true;
     document.querySelector('.form-panel').inert = true;
-    byId('nextBtn').disabled = true;
     render();
     try {
       await withNumberLock(async () => {
@@ -147,7 +148,6 @@
     finally {
       copyBusy = false;
       document.querySelector('.form-panel').inert = false;
-      byId('nextBtn').disabled = false;
       render();
     }
   }
@@ -202,7 +202,7 @@
   });
   byId('copyInvoiceBtn').addEventListener('click', () => copyApplication());
   byId('manualCopiedBtn').addEventListener('click', () => copyApplication(true));
-  byId('nextBtn').addEventListener('click', nextApplication);
+  nextButtons.forEach(button => button.addEventListener('click', nextApplication));
   byId('demoBtn').addEventListener('click', () => {
     if ([byId('customerRaw').value, byId('product').value, byId('paymentTime').value, byId('orderNumber').value,
       readState().customerAffiliation].some(Boolean)
