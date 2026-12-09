@@ -2554,7 +2554,7 @@
               <div>
                 <label class="field-label" for="freightAmount">运费金额</label>
                 <input id="freightAmount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="不填则不写金额">
-                <div class="hint hidden" id="bestFreightFillHint">百世到付自动填写；可手改，清空恢复自动。</div>
+                <div class="hint hidden" id="bestFreightFillHint"></div>
               </div>
               <div id="categoryBlock">
                 <div class="leifan-category-heading">
@@ -4753,7 +4753,7 @@
         </label>
       `).join("");
       document.querySelectorAll("input[name='logistics']").forEach((input) => input.addEventListener("change", () => {
-        if (input.checked && (els.freightAmount.disabled || hideBestPrepaidAmount() || canAutoFillBestFreight())) {
+        if (input.checked && (els.freightAmount.dataset.bestRoute || isZhejiangBest())) {
           delete els.freightAmount.dataset.bestOtherPayment;
           delete els.freightAmount.dataset.bestFreightFill;
           els.freightAmount.value = "";
@@ -4849,7 +4849,7 @@
 
     function updateOrderBest(built, address, warehouse, isSupportedBoard) {
       const weightDataPending = Boolean(built.weightDataPending);
-      const show = warehouse === "浙江仓" && isSupportedBoard && !hideBestPrepaidAmount();
+      const show = warehouse === "浙江仓" && isSupportedBoard;
       els.orderBestSection.classList.toggle("hidden", !show);
       els.copyOrderBestBtn.dataset.pendingWeight = show && weightDataPending ? "1" : "";
       if (!show) return null;
@@ -4879,16 +4879,15 @@
     }
 
     function canAutoFillBestFreight() {
-      return currentWarehouseGroup() === "浙江仓" && ["liujin", "sandstone"].includes(currentCategory())
-        && currentLogistics() === "百世" && currentFreightPay() === "到付";
+      return isZhejiangBest() && ["liujin", "sandstone"].includes(currentCategory());
     }
 
-    function hideBestPrepaidAmount() {
-      return currentFreightPay() === "代付" && currentWarehouseGroup() === "浙江仓" && currentLogistics() === "百世";
+    function isZhejiangBest() {
+      return currentWarehouseGroup() === "浙江仓" && currentLogistics() === "百世";
     }
 
     function changeFreightPayment() {
-      if (currentWarehouseGroup() === "浙江仓" && currentLogistics() === "百世") {
+      if (isZhejiangBest()) {
         // 两种付款方式不共用手填金额。旧单代付成本只在代付时参与 KD。
         const field = els.freightAmount;
         const next = field.dataset.bestOtherPayment;
@@ -4904,12 +4903,11 @@
     function syncBestFreightAmount(quote, quantitiesValid) {
       const field = els.freightAmount;
       const active = canAutoFillBestFreight();
-      const hidden = hideBestPrepaidAmount();
-      field.disabled = hidden;
-      field.classList.toggle("hidden", hidden);
-      els.bestFreightFillHint.classList.toggle("hidden", !active && !hidden);
-      els.bestFreightFillHint.textContent = hidden
-        ? "百世代付不显示金额。" : "百世到付自动填写；可手改，清空恢复自动。";
+      // 记住上一物流，用户切离百世时不带走手填运费或另一付款方式的草稿。
+      if (isZhejiangBest()) field.dataset.bestRoute = "1";
+      else delete field.dataset.bestRoute;
+      els.bestFreightFillHint.classList.toggle("hidden", !active);
+      if (active) els.bestFreightFillHint.textContent = `百世${currentFreightPay()}自动填写；可手改，清空恢复自动。`;
       if (!active) {
         if (field.dataset.bestFreightFill === "auto") {
           field.value = "";
@@ -4924,7 +4922,6 @@
     }
 
     function freightText() {
-      if (hideBestPrepaidAmount()) return "运费：百世代付";
       const logistics = currentLogistics();
       const pay = currentFreightPay();
       const amount = els.freightAmount.value.trim();
@@ -6469,7 +6466,7 @@
       els.copyBtn.disabled = Boolean(error) || invalidMonthSeq;
       const cementFreightError = isCementWarehouse() ? cementFreightQuestion().error : "";
       els.copyFreightQuestionBtn.disabled = Boolean(error || cementFreightError);
-      els.copyOrderBestBtn.disabled = Boolean(error) || hideBestPrepaidAmount() || els.copyOrderBestBtn.dataset.pendingWeight === "1";
+      els.copyOrderBestBtn.disabled = Boolean(error) || els.copyOrderBestBtn.dataset.pendingWeight === "1";
       if (!error) {
         if (invalidMonthSeq) {
           const message = els.warehouseMonthLabel.textContent + "请填大于 0 的整数，或留空。";
@@ -6668,8 +6665,7 @@
         els.formNotice.textContent = "宁波仓按匹配规格计算材料费；KD 会扣除材料费、包装费、加工费、税金、扣点和代付运费；不写 DB，运费询价在下方单独生成。";
         els.formNotice.className = "notice";
       } else if (currentFreightPay() === "代付" && freightAmount > 0) {
-        const freightNote = hideBestPrepaidAmount() ? "原单百世代付运费" : `代付运费 ${money(freightAmount)}`;
-        els.formNotice.textContent = `KD 已扣除附加工艺 ${money(extraAmount)}、${freightNote}、税金 ${money(taxAmount)} 和扣点 ${money(paymentDeduction)}。到付运费不会从 KD 中扣除。`;
+        els.formNotice.textContent = `KD 已扣除附加工艺 ${money(extraAmount)}、代付运费 ${money(freightAmount)}、税金 ${money(taxAmount)} 和扣点 ${money(paymentDeduction)}。到付运费不会从 KD 中扣除。`;
         els.formNotice.className = "notice";
       } else {
         els.formNotice.textContent = "KD 会扣除材料费、木箱费、附加工艺、税金和扣点；跨越、货拉拉不代收 DB，DB 写进开单明细并扣 KD；其它物流的 DB 单独放在运费明细下方且不扣 KD；自提不写 DB。";
