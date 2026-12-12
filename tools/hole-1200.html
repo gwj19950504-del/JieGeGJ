@@ -818,6 +818,11 @@
       line(g, plateW, -130, plateW, -25);
       text(g, plateW / 2, -152, widthMm, 'dimText', null, { anchor: 'middle' });
 
+      // Keep half-millimetre spacings exact. Mark non-terminating divisions as approximate.
+      const segmentLabel = distance => {
+        const label = materialLabel(distance);
+        return Math.abs(distance - Number(label)) > 1e-8 ? '≈' + label : label;
+      };
       const chainY = -52;
       const xs = [0, ...[...new Set(points.map(([x]) => x))].sort((a, b) => a - b), widthMm];
       for (let i = 0; i < xs.length - 1; i += 1) {
@@ -825,7 +830,7 @@
         const x2 = xs[i + 1] * scale;
         line(g, x1, chainY, x2, chainY);
         line(g, x2, chainY - 18, x2, chainY);
-        const label = Math.round(xs[i + 1] - xs[i]);
+        const label = segmentLabel(xs[i + 1] - xs[i]);
         text(g, (x1 + x2) / 2, chainY + 28, label, 'dimText', null, { anchor: 'middle' });
       }
 
@@ -840,7 +845,7 @@
         const y2 = ys[i + 1] * scale;
         line(g, -38, y1, -38, y2);
         line(g, -55, y2, -38, y2);
-        const label = Math.round(ys[i + 1] - ys[i]);
+        const label = segmentLabel(ys[i + 1] - ys[i]);
         text(g, -72, (y1 + y2) / 2, label, 'dimText', -90, { anchor: 'middle' });
       }
       renderMaterialPreview(points, widthMm, heightMm, diameter);
