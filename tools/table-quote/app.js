@@ -135,6 +135,20 @@
         container.querySelectorAll('textarea').forEach(fitNote);
     }
     function drawProducts() { $('products').innerHTML=activeProducts().map(card).join(''); fitNotes($('products')); }
+    // A finite input can overflow during multiplication and look like a free product.
+    // Only check active inputs (not the other shipping mode's fee drafts).
+    function rangeIssue(result) {
+        const unsafe = n => !Number.isFinite(n) || Math.abs(n) > Number.MAX_SAFE_INTEGER;
+        for (const el of all('#editor input[type=number]')) {
+            if (!el.disabled && el.value && unsafe(Number(el.value)) && !el.closest('[hidden]')) {
+                return ['「'+el.parentElement.textContent.trim()+'」超出可计算范围，请核对。', el];
+            }
+        }
+        const i = result.rows.findIndex(row => unsafe(row.area) || unsafe(row.amount));
+        if (i >= 0) return ['产品 '+(i+1)+' 的面积或金额过大，请核对规格、片数和单价。','[data-index="'+i+'"] [data-p="qty"]'];
+        if (unsafe(result.total)) return ['合计金额过大，请核对数量和费用。', null];
+        return null;
+    }
     function issue() {
         if (pendingFiles) return ['请等待产品图片读取完成。', null];
         if (!state.date) return ['请填写订货日期。', '[data-top="date"]'];
@@ -146,7 +160,7 @@
             const target=k=>'[data-index="'+i+'"] [data-p="'+k+'"]', msg='产品 '+(i+1)+'：';
             if(!p.name.trim()) return [msg+'请填写产品名称。',target('name')];
             if(p.thickness && !window.QuotePicture.validThickness(p.thickness))return [msg+'厚度请填毫米数或递增范围，例如 2-3。',target('thickness')];
-            if(!(Number(p.qty)>0 && Number.isInteger(+p.qty)))return [msg+'请填写有效片数。',target('qty')];
+            if(!(Number(p.qty)>0 && Number.isSafeInteger(+p.qty)))return [msg+'请填写有效片数。',target('qty')];
             if(p.mode==='area' && !(+p.width>0&&+p.height>0))return [msg+'按平方计价需要填写宽度和高度。',target(+p.width>0?'height':'width')];
             if(String(p.price).trim()==='' || +p.price<0)return [msg+'请填写优惠价。',target('price')];
         }
@@ -161,6 +175,24 @@
         $('warehouseHint').textContent=data.different?'同名仓的产品合为一段，各项木箱和运费按仓汇总，同一笔费用只填一次。不填仓名时每项单列一仓。':'整单只计一次木箱与运费。';
         all('.shared').forEach(label=>{label.hidden=data.different; label.querySelector('input').disabled=state.lalamove||data.different;});
         $('rateBox').hidden=!state.autoTax; $('customRateWrap').hidden=state.rateChoice!=='custom'; 
+        const range = rangeIssue(result);
+        $('scaled').hidden=Boolean(range);
+        $('rangeError').hidden=!range;
+        $('rangeError').textContent=range ? range[0] : '';
+        if (range) {
+            all('.row-amount').forEach(el=>{el.textContent='';});
+            const target = typeof range[1]==='string' ? document.querySelector(range[1]) : range[1];
+            const line = target?.closest('.prod')?.querySelector('.row-amount');
+            if (line) line.textContent=range[0];
+            $('totalValue').textContent='—';
+            $('totalDetail').textContent=range[0];
+            $('sheetInfo').textContent='草稿 · 暂停导出';
+            $('paper').replaceChildren();
+            revision++; rasterJob=null; clearTimeout(rasterTimer);
+            $('liveImage').hidden=true;
+            fit();
+            return;
+        }
         all('.row-amount').forEach((el,i)=>{
             const row=result.rows[i], p=data.products[i];
             const hint=productFloorHint(p,data);
@@ -169,10 +201,10 @@
         const hasPrice=data.products.some(p=>p.price!=='' && +p.qty>0);
         $('totalValue').textContent=hasPrice?'¥ '+money(result.total):'—';
         $('totalDetail').textContent='材料 '+money(result.material)+'　木箱 '+money(result.box)+'　运费 '+(result.hasFreight?money(result.freight):'到付')+'　税金 '+money(result.tax);
-        renderSheet();
+        renderSheet(result);
     }
-    function renderSheet(){
-        const result=calc(); window.renderQuoteSheet($('paper'),payload(),result);
+    function renderSheet(result){
+        window.renderQuoteSheet($('paper'),payload(),result);
         for (const row of all('.quote-sheet__product-row',$('paper'))) {
             const product=activeProducts()[+row.querySelector('[data-photo-index]').dataset.photoIndex];
             for(const [index,key] of ['category','name'].entries())if(product?.labelArt?.[key]){
@@ -203,7 +235,7 @@
     }
     function queueRaster(){
         clearTimeout(rasterTimer);
-        if(!collapsed && !document.hidden) rasterTimer=setTimeout(()=>imageForCurrentQuote().catch(()=>{}),550);
+        if(!collapsed && !document.hidden && $('paper').firstElementChild) rasterTimer=setTimeout(()=>imageForCurrentQuote().catch(()=>{}),550);
     }
     function followInput(){
         const el=document.activeElement, stage=$('stage');
@@ -250,7 +282,7 @@
         fit();queueRaster();
     }
     function validForExport(){
-        const err=issue();
+        const err=rangeIssue(calc()) || issue();
         if(!err)return true;
         if(zoom){zoom=false;previewState();}
         notify(err[0]);const node=typeof err[1]==='string'?document.querySelector(err[1]):err[1]; node?.focus();return false;
