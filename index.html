@@ -296,7 +296,7 @@
 <body class="apple-shell">
   <div class="app">
     <aside class="sidebar">
-      <div class="brand" title="v2026.12.09.1"><div class="brand-symbol" aria-hidden="true">杰</div><h1>杰哥工具</h1><small class="brand-version">5.1 · 苹果风版</small><span class="build-version">v2026.12.09.1</span></div>
+      <div class="brand" title="v2026.12.12.1"><div class="brand-symbol" aria-hidden="true">杰</div><h1>杰哥工具</h1><small class="brand-version">5.1 · 苹果风版</small><span class="build-version">v2026.12.12.1</span></div>
       <nav class="nav" id="toolNav" aria-label="工具列表"></nav>
       <div class="sidebar-footer">日常开单工作台<br><span>开单 · 查价 · 排版</span></div>
     </aside>
@@ -389,29 +389,35 @@
     }
 
     const toolPaths = {"order-template":"tools/order-template.html","quote-generator":"tools/quote-generator.html","quick-price":"tools/quick-price.html","report-template":"tools/report-template.html","hole-1200":"tools/hole-1200.html","freight-gold":"tools/freight-gold.html","ningbo-weight":"tools/ningbo-weight.html","full-board-cut":"tools/full-board-cut.html","wall-panel":"tools/wall-panel.html","brick-layout":"tools/brick-layout.html","invoice-application":"tools/invoice-application.html","table-quote":"tools/table-quote.html"};
-    const toolPageVersion = '20261209-1';
+    const toolPageVersion = '20261212-1';
     const nav = document.getElementById('toolNav');
     const frameWrap = document.getElementById('frameWrap');
     const loading = document.getElementById('loading');
     const frames = {};
     let activeId = '';
-    // Only scroll the horizontal tool strip; never move the iframe or focus.
+    // Scroll only the navigation container, never the editor or its focus.
     function revealNavSelection() {
-      if (nav.scrollWidth <= nav.clientWidth) return;
       const selected = nav.querySelector('.active');
       if (!selected) return;
-      const tab = selected.getBoundingClientRect(), strip = nav.getBoundingClientRect();
-      if (tab.left < strip.left) nav.scrollLeft += tab.left - strip.left;
-      else if (tab.right > strip.right) nav.scrollLeft += tab.right - strip.right;
+      const tab = selected.getBoundingClientRect();
+      if (nav.scrollWidth > nav.clientWidth) {
+        const strip = nav.getBoundingClientRect();
+        if (tab.left < strip.left) nav.scrollLeft += tab.left - strip.left;
+        else if (tab.right > strip.right) nav.scrollLeft += tab.right - strip.right;
+      } else {
+        const sidebar = nav.parentElement;
+        if (!sidebar || sidebar.scrollHeight <= sidebar.clientHeight) return;
+        const bounds = sidebar.getBoundingClientRect();
+        if (tab.top < bounds.top) sidebar.scrollTop += tab.top - bounds.top;
+        else if (tab.bottom > bounds.bottom) sidebar.scrollTop += tab.bottom - bounds.bottom;
+      }
     }
-    let navWidth = nav.clientWidth;
-    function onNavResize() {
-      if (nav.clientWidth === navWidth) return;
-      navWidth = nav.clientWidth;
-      requestAnimationFrame(revealNavSelection);
-    }
-    if (window.ResizeObserver) new ResizeObserver(onNavResize).observe(nav);
-    else window.addEventListener('resize', onNavResize);
+    const onNavResize = () => requestAnimationFrame(revealNavSelection);
+    if (window.ResizeObserver) {
+      const observer = new ResizeObserver(onNavResize);
+      observer.observe(nav);
+      observer.observe(nav.parentElement);
+    } else window.addEventListener('resize', onNavResize);
 
     function esc(value) {
       return String(value).replace(/[&<>"']/g, function (ch) {
