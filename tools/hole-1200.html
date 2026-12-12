@@ -753,6 +753,8 @@
         || ![holes, requestedColumns].every(n => Number.isSafeInteger(n) && n > 0)
         || ![marginX, marginY].every(n => Number.isFinite(n) && n >= 0)) {
         validationError = '请填写有效尺寸、孔径和正整数孔数；边距不能为负数。';
+      } else if (holes > 80 || requestedColumns > 20) {
+        validationError = '最多支持 80 个孔、20 列，请调整孔数或列数。';
       } else if (diameter > Math.min(widthMm, heightMm)
         || marginX > widthMm / 2 || marginY > heightMm / 2
         || (columns > 1 && (marginX < diameter / 2 || (widthMm - 2 * marginX) / (columns - 1) < diameter))
