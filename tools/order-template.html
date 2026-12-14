@@ -7171,6 +7171,34 @@
       syncNingboRows(false);
       calculate();
     }
+    function initExternalOrder() {
+      const key = 'jiege-external-warehouse-v1';
+      const groups = Array.from(document.querySelectorAll('input[name="warehouse"]'))
+        .filter(input => input.value !== '浙江仓');
+      const branches = {
+        '混凝土仓': Array.from(document.querySelectorAll('input[name="concreteWarehouse"]')),
+        '水泥板仓库': Array.from(document.querySelectorAll('input[name="cementWarehouse"]'))
+      };
+      let saved;
+      try { saved = JSON.parse(localStorage.getItem(key)); } catch { /* 首次或存储不可用 */ }
+      const group = groups.find(input => input.value === saved?.group)
+        || groups.find(input => input.value === '宁波仓');
+      const branch = branches[group.value]?.find(input => input.value === saved?.branch);
+      if (branch) branch.checked = true;
+      group.checked = true;
+      switchOrderScope(group);
+
+      // Only explicit warehouse selections change this preference, never imports, examples or resets.
+      for (const input of [...groups, ...Object.values(branches).flat()]) {
+        input.addEventListener('change', () => {
+          const selected = currentWarehouseGroup();
+          if (selected === '浙江仓') return;
+          const choice = { group: selected };
+          if (branches[selected]) choice.branch = currentWarehouse();
+          try { localStorage.setItem(key, JSON.stringify(choice)); } catch { /* 本页仍可切仓 */ }
+        });
+      }
+    }
     document.querySelectorAll(scopeSelectors).forEach(input => {
       input.addEventListener('change', () => switchOrderScope(input));
       // The preset already selected sandstone, so activating that radio may have no change event.
@@ -7178,6 +7206,12 @@
         if (leifanReturnDraft) switchOrderScope(input);
       });
     });
+    const orderEntry = new URLSearchParams(location.search).get('order');
+    if (orderEntry === 'zhejiang' || orderEntry === 'external') {
+      const heading = orderEntry === 'external' ? '外部开单' : '浙江开单';
+      document.querySelector('.topbar h1').textContent = heading;
+      if (orderEntry === 'external') initExternalOrder();
+    }
     document.querySelectorAll("input[name='greenCount']").forEach((input) => input.addEventListener("change", calculate));
     document.querySelectorAll("input[name='xCode']").forEach((input) => input.addEventListener("change", calculate));
 

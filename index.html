@@ -296,7 +296,7 @@
 <body class="apple-shell">
   <div class="app">
     <aside class="sidebar">
-      <div class="brand" title="v2026.12.12.1"><div class="brand-symbol" aria-hidden="true">杰</div><h1>杰哥工具</h1><small class="brand-version">5.1 · 苹果风版</small><span class="build-version">v2026.12.12.1</span></div>
+      <div class="brand" title="v2026.12.14.1"><div class="brand-symbol" aria-hidden="true">杰</div><h1>杰哥工具</h1><small class="brand-version">5.1 · 苹果风版</small><span class="build-version">v2026.12.14.1</span></div>
       <nav class="nav" id="toolNav" aria-label="工具列表"></nav>
       <div class="sidebar-footer">日常开单工作台<br><span>开单 · 查价 · 排版</span></div>
     </aside>
@@ -323,6 +323,30 @@
       {"id":"invoice-application","title":"开票申请","short":"开票申请","tag":"开票申请","desc":"原文粘贴客户资料，选择个体户或公司模板，计算单价并复制开票申请。"},
       {"id":"quick-price","title":"快速查价","short":"快速查价","tag":"查底价","desc":"输入产品关键词，快速查看鎏金板、宁波柔岩、美利来和混凝土各规格底价。"}
     ];
+    // Bookmark IDs are independent of the user's draggable sidebar order.
+    const entries = new Map([
+      ['1', { title: '①浙江开单', tool: 'order-template', color: '#0066cc', order: 'zhejiang' }],
+      ['2', { title: '②外部开单', tool: 'order-template', color: '#bf4c00', order: 'external' }],
+      ['3', { title: '③表格报价', tool: 'table-quote', color: '#087956' }],
+      ['4', { title: '④报备模板', tool: 'report-template', color: '#7042c1' }],
+      ['5', { title: '⑤鎏金运费', tool: 'freight-gold', color: '#986500' }],
+      ['6', { title: '⑥宁波运费', tool: 'ningbo-weight', color: '#007889' }],
+      ['7', { title: '⑦开票模板', tool: 'invoice-application', color: '#c22f4a' }],
+      ['8', { title: '⑧快速查价', tool: 'quick-price', color: '#434bb7' }],
+      ['9', { title: '⑨其他工具', tool: 'quote-generator', color: '#475569',
+        group: ['quote-generator', 'full-board-cut', 'wall-panel', 'hole-1200', 'brick-layout'] }]
+    ]);
+    const params = new URLSearchParams(location.search);
+    const entryId = params.get('entry');
+    const entry = entries.get(entryId);
+    if (entry) {
+      document.title = entry.title;
+      const icon = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">' +
+        '<rect width="32" height="32" rx="7" fill="' + entry.color + '"/>' +
+        '<text x="16" y="25" text-anchor="middle" font-family="Arial,sans-serif" font-size="25" font-weight="bold" fill="white">' +
+        entryId + '</text></svg>';
+      document.querySelector('link[rel="icon"]').href = 'data:image/svg+xml,' + encodeURIComponent(icon);
+    }
     const toolOrderKey = 'jiege-tool-order-v2';
     let storedOrder = [];
     let legacyOrder = false;
@@ -343,7 +367,9 @@
       }
       return [...ids.map(id => byId.get(id)), ...defaultTools.filter(tool => !ids.includes(tool.id))];
     }
-    const tools = orderedTools(storedOrder, legacyOrder);
+    const tools = entry?.group
+      ? entry.group.map(id => defaultTools.find(tool => tool.id === id))
+      : orderedTools(storedOrder, legacyOrder);
 
     function saveToolOrder() {
       try {
@@ -389,7 +415,7 @@
     }
 
     const toolPaths = {"order-template":"tools/order-template.html","quote-generator":"tools/quote-generator.html","quick-price":"tools/quick-price.html","report-template":"tools/report-template.html","hole-1200":"tools/hole-1200.html","freight-gold":"tools/freight-gold.html","ningbo-weight":"tools/ningbo-weight.html","full-board-cut":"tools/full-board-cut.html","wall-panel":"tools/wall-panel.html","brick-layout":"tools/brick-layout.html","invoice-application":"tools/invoice-application.html","table-quote":"tools/table-quote.html"};
-    const toolPageVersion = '20261212-1';
+    const toolPageVersion = '20261214-1';
     const nav = document.getElementById('toolNav');
     const frameWrap = document.getElementById('frameWrap');
     const loading = document.getElementById('loading');
@@ -427,11 +453,12 @@
 
     function renderNav() {
       nav.innerHTML = tools.map(function (tool) {
-        return '<button class="tool-button" type="button" draggable="true" data-tool="' + esc(tool.id) + '" aria-label="拖动排序：' + esc(tool.short) + '"><span class="button-title">' + esc(tool.short) + '</span></button>';
+        const drag = entry?.group ? '' : ' draggable="true" aria-label="拖动排序：' + esc(tool.short) + '"';
+        return '<button class="tool-button" type="button"' + drag + ' data-tool="' + esc(tool.id) + '"><span class="button-title">' + esc(tool.short) + '</span></button>';
       }).join('');
       nav.querySelectorAll('.tool-button').forEach(function (button) {
         button.addEventListener('click', function () { activate(button.dataset.tool); });
-        attachDragHandlers(button);
+        if (!entry?.group) attachDragHandlers(button);
       });
     }
 
@@ -442,7 +469,8 @@
       frame.inert = true;
       frame.title = tool.title;
       frame.allow = 'clipboard-read; clipboard-write';
-      frame.src = toolPaths[tool.id] + '?v=' + encodeURIComponent(toolPageVersion);
+      const order = tool.id === 'order-template' && entry?.order;
+      frame.src = toolPaths[tool.id] + '?v=' + encodeURIComponent(toolPageVersion) + (order ? '&order=' + order : '');
       frame.addEventListener('load', function () {
         frame.inert = false;
         frame.dataset.loaded = '1';
@@ -472,15 +500,18 @@
       } else {
         loading.classList.add('hidden');
       }
-      try {
-        history.replaceState(null, '', location.pathname + '?tool=' + encodeURIComponent(tool.id));
-      } catch (error) {}
+      // A named tab keeps its bookmark even while another tool is temporarily in view.
+      if (!entry) {
+        try {
+          history.replaceState(null, '', location.pathname + '?tool=' + encodeURIComponent(tool.id));
+        } catch (error) {}
+      }
       const activeButton = nav.querySelector('[data-tool="' + tool.id + '"]');
       if (activeButton) activeButton.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }
 
     renderNav();
-    const initial = new URLSearchParams(location.search).get('tool') || tools[0].id;
+    const initial = entry?.tool || params.get('tool') || tools[0].id;
     activate(tools.some(function (tool) { return tool.id === initial; }) ? initial : tools[0].id);
   </script>
 </body>
