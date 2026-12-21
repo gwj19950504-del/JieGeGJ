@@ -945,6 +945,17 @@
       }
     }
 
+    #holeReview:not(:empty) {
+      margin: 10px 0;
+      padding: 10px 12px;
+      background: #fff5e6;
+      border-radius: 10px;
+      color: #8a4000;
+      font-size: 14px;
+      line-height: 1.6;
+      white-space: pre-line;
+      overflow-wrap: anywhere;
+    }
 </style>
   <link rel="stylesheet" href="apple-ui.css?v=20261027-2">
 </head>
@@ -1107,6 +1118,7 @@
 
       <section>
         <div class="summary" id="summary"></div>
+        <div id="holeReview" role="status"></div>
         <div class="canvas-wrap">
           <svg id="drawing" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="板材排版图"></svg>
         </div>
@@ -1807,7 +1819,15 @@
           [panel.w - inset, panel.h - inset],
         ];
       }
-      return points.filter(safe);
+      // Opposing insets can land on exactly the same centre on a cut panel.
+      return points.filter(safe).filter(([x, y], i, all) =>
+        !all.slice(0, i).some(([a, b]) => Math.abs(a - x) < 1e-7 && Math.abs(b - y) < 1e-7));
+    }
+
+    function panelHoleWarning(points, requested, diameter) {
+      if (points.length !== requested) return true;
+      return points.some(([x, y], i) =>
+        points.slice(0, i).some(([a, b]) => Math.hypot(a - x, b - y) < diameter));
     }
 
     function holeModeLabel(mode, twoHoleDirection = defaultTwoHoleDirection, sixHoleDirection = defaultSixHoleDirection) {
@@ -1925,6 +1945,8 @@
     }
 
     function draw() {
+      const holeReview = document.getElementById("holeReview");
+      holeReview.textContent = "";
       const currentSize = boardSizeFor(currentWall());
       const dimensionLabel = value => Number.isFinite(Number(value)) && Number(value) > 0 ? fmtNumber(value) : "—";
       els.horizontal.querySelector("small").textContent = `${dimensionLabel(currentSize.boardW)} × ${dimensionLabel(currentSize.boardH)}`;
@@ -2066,6 +2088,8 @@
           });
         }
     
+        const holeCounts = new Map();
+        const review = [];
         data.panels.forEach((p, i) => {
           const x = p.x * scale;
           const y = p.y * scale;
@@ -2107,6 +2131,12 @@
           }
     
           const holes = holePointsForPanel(p, wall, noHole, holeD, inset);
+          if (!noHole) {
+            const mode = panelEffectiveMode(getPanelOverride(wall, p));
+            const requested = mode === "none" ? 0 : Number(mode);
+            holeCounts.set(holes.length, (holeCounts.get(holes.length) || 0) + 1);
+            if (panelHoleWarning(holes, requested, holeD)) review.push(i + 1);
+          }
     
           holes.forEach(([hx, hy]) => {
             g.insertAdjacentHTML("beforeend", CementRender.hole(x + hx * scale, y + hy * scale,
@@ -2165,9 +2195,17 @@
         });
     
         const overrideCount = Object.keys(ensureWallState(wall).holeOverrides).length;
-        const holeText = noHole
+        let holeText = noHole
           ? "不开孔"
           : `${holeModeLabel(defaultHoleMode, defaultTwoHoleDirection)} | 孔 ${fmt(holeD)} | 距边 ${fmt(inset)}${overrideCount ? ` | 单块调整 ${overrideCount} 处` : ""}`;
+        if (!noHole && (review.length || overrideCount)) {
+          const counts = [...holeCounts].map(([count, panels]) => `${count}孔×${panels}块`).join("、");
+          holeText = `默认${holeText} | 图示：${counts}`;
+          if (review.length) {
+            holeText += ` | ${review.length}块孔位待核对`;
+            data.holeNotice = `第${review.slice(0, 8).join("、")}${review.length > 8 ? "等" + review.length : ""}块孔位越界或重叠，请核对孔径、距边或单板设置。`;
+          }
+        }
         const infoText = `板材尺寸：${fmtBoardSize(data.boardW, data.boardH)} | 留缝 ${fmt(data.jointGap)}（仅板间） | ${holeText} | ${orientation === "horizontal" ? "横向排版" : "竖向排版"}`;
         const infoY = drawHeight(data) + 42;
         const infoBox = el("rect", {
@@ -2183,7 +2221,7 @@
         const infoLabel = addText(g, infoText, 14, infoY - 7, {
           "font-size": 10,
           "font-weight": 400,
-          fill: "#1d1d1f",
+          fill: review.length ? "#994000" : "#1d1d1f",
         });
         // A tall narrow wall can be smaller than either its heading or its legend.
         const textWidth = (node, size) => Math.ceil(node.getComputedTextLength() || node.textContent.length * size);
@@ -2223,8 +2261,8 @@
         });
         g.appendChild(copyButton);
         const legendY = buttonY + 65;
-        g.appendChild(el("rect", { x:buttonX, y:legendY, width:12, height:12, rx:2, fill:CementRender.palette.board, stroke:"#555b60", "stroke-width":.7 }));
-        addText(g, "水泥板 · 中灰", buttonX + 20, legendY + 10, { "font-size":11 });
+        g.appendChild(el("rect", { class:"wall-key", x:buttonX, y:legendY, width:12, height:12, rx:2, fill:CementRender.palette.board, stroke:"#555b60", "stroke-width":.7 }));
+        addText(g, "水泥板 · 中灰", buttonX + 20, legendY + 10, { class:"wall-key", "font-size":11 });
 
         const cropX = 0;
         const cropY = offsetY - topMargin;
@@ -2260,6 +2298,8 @@
         ["原板合计", rawPlan.error || rawPlan.impossible.length ? "待核对" : `${rawPlan.sheets.length} 张`],
       ].map(([label, val]) => `<div class="metric"><strong>${val}</strong><span>${label}</span></div>`).join("");
     
+      holeReview.textContent = layouts.filter(({data}) => data.holeNotice)
+        .map(({wall, data}) => `${wall.name}：${data.holeNotice}`).join("\n");
       els.cutList.innerHTML = layouts.map(({ wall, data }) => {
         const full = data.panels.filter((p) => p.full).length;
         const cut = data.panels.length - full;
@@ -2311,6 +2351,7 @@
       const drawing = els.drawing.cloneNode(true);
       drawing.querySelectorAll(".copy-wall-button, .panel-selection").forEach(node => node.remove());
       if (wallIndex !== null) {
+        drawing.querySelectorAll(".wall-key").forEach(node => node.remove());
         drawing.querySelectorAll("[data-wall-group]").forEach(group => {
           if (Number(group.dataset.wallGroup) !== wallIndex) group.remove();
         });
