@@ -2197,7 +2197,8 @@
     }
 
     function meterText(value) {
-      return value.toFixed(2).replace(/0+$/, "").replace(/\.$/, "");
+      // Keep millimetres and fractional millimetres in both the hint and the copied formula.
+      return String(Number(value.toPrecision(15)));
     }
 
     function getTaxRate() {
