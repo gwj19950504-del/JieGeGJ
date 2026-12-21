@@ -192,13 +192,41 @@
                 }
             }
         }
+        // A focused drop zone does not always receive a paste event on iOS.
+        // Request clipboard access only from the explicit button's user gesture.
+        async function pasteImage() {
+            resetInput();
+            const token = revision;
+            const current = () => token === revision && dialog.open;
+            if (!navigator.clipboard?.read) {
+                status('此浏览器不支持直接粘贴图片，请点「选择报价图片」。', true);
+                return;
+            }
+            status('正在读取报价图，如有提示请选择「允许粘贴」。');
+            try {
+                const items = await navigator.clipboard.read();
+                if (!current()) return;
+                for (const item of items) {
+                    const type = item.types.find(t => /^image\/(png|jpeg|webp)$/i.test(t));
+                    if (!type) continue;
+                    const image = await item.getType(type);
+                    if (current()) readFile(image);
+                    return;
+                }
+                status('剪贴板中没有可用的报价图片，请先复制图片或点「选择报价图片」。', true);
+            } catch {
+                if (current()) status('未能读取剪贴板，请允许粘贴或点「选择报价图片」。', true);
+            }
+        }
         function paste(event) {
-            const file = [...(event.clipboardData?.items || [])].find(item => item.kind === 'file' && item.type.startsWith('image/'))?.getAsFile();
+            const file = [...(event.clipboardData?.files || [])].find(file => file.type.startsWith('image/'))
+                || [...(event.clipboardData?.items || [])].find(item => item.kind === 'file' && item.type.startsWith('image/'))?.getAsFile();
             if (file) { event.preventDefault(); readFile(file); }
         }
         byId('restoreOpen').onclick = () => { resetInput(); dialog.showModal(); byId('restoreDrop').focus(); };
         byId('restoreClose').onclick = () => dialog.close();
         dialog.addEventListener('close', resetInput);
+        byId('restorePaste').onclick = pasteImage;
         byId('restoreBrowse').onclick = () => byId('restoreFile').click();
         byId('restoreFile').onchange = event => readFile(event.target.files[0]);
         dialog.addEventListener('paste', paste);

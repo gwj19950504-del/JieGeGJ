@@ -2,7 +2,7 @@
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light"><title>表格报价 · 杰哥工具</title>
 <link rel="icon" href="data:,"><link rel="stylesheet" href="apple-ui.css?v=20261027-2">
-<link rel="stylesheet" href="table-quote/editor-live.css?v=20261127-4">
+<link rel="stylesheet" href="table-quote/editor-live.css?v=20261221-2">
 <!-- The isolated PNG renderer copies this same customer sheet style. -->
 <style>
 .quote-original-lettering{max-width:100%;max-height:3.3em;object-fit:contain;vertical-align:middle}
@@ -322,7 +322,7 @@
 <dialog class="chrome" id="restoreDialog" aria-labelledby="restoreTitle">
 <div class="restore-head"><div><h2 id="restoreTitle">还原报价图片</h2><p>读出旧单的产品和价格，改数量后重新报价。</p></div><button id="restoreClose" type="button">关闭</button></div>
 <div class="restore-body">
-<div id="restoreDrop" tabindex="0"><strong>拖入本工具生成的报价图片</strong><span>也可直接粘贴或从手机相册选择。内部留存原图、带还原记录的旧原图可精确还原；客户图、截图和压缩图只识别可见表格。</span><button type="button" id="restoreBrowse">选择报价图片</button><input hidden type="file" id="restoreFile" accept="image/png,image/jpeg,image/webp"></div>
+<div id="restoreDrop" tabindex="0"><strong>拖入本工具生成的报价图片</strong><span>也可直接粘贴或从手机相册选择。内部留存原图、带还原记录的旧原图可精确还原；客户图、截图和压缩图只识别可见表格。</span><div class="restore-sources"><button type="button" id="restorePaste" class="primary">粘贴报价图</button><button type="button" id="restoreBrowse">选择报价图片</button></div><input hidden type="file" id="restoreFile" accept="image/png,image/jpeg,image/webp"></div>
 <details id="restoreOriginal" hidden><summary>查看原图核对</summary><img id="restorePicture" alt="导入的原报价单"></details>
 <details id="restoreCellsBox" hidden><summary>逐格核对或改错字</summary><p>点选单元格直接改，金额会重新核对。可左右滑动查看完整一行。</p><div id="restoreCells"></div></details>
 <p id="restoreStatus" role="status" aria-live="polite">在确认还原前，不会改动正在填写的报价。</p>
@@ -337,7 +337,7 @@
 <script src="table-quote/grid.js?v=20261127-1"></script>
 <script src="table-quote/read-cells.js?v=20261127-1"></script>
 <script src="table-quote/table-parser.js?v=20261127-1"></script>
-<script src="table-quote/import-ui.js?v=20261127-1"></script>
+<script src="table-quote/import-ui.js?v=20261221-2"></script>
 <script src="product-data.js?v=20261201-1"></script>
 <script src="zhejiang-order-aliases.js?v=20261110-1"></script>
 <script src="table-quote/app.js?v=20261212-1"></script>

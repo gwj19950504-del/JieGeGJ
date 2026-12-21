@@ -22,6 +22,9 @@
 #restoreDialog details,#restoreSheetWrap{display:block;margin:12px 0}#restoreDialog summary{color:#0059a8;cursor:pointer;padding:5px 0;font-weight:600}
 #restoreText{display:block;width:100%;margin:6px 0;white-space:pre;font:13px/1.55 monospace}#restorePicture{max-width:100%;height:auto}
 #restoreCells{overflow:auto;max-height:40vh;border:1px solid #d4d8df}#restoreCells table{border-collapse:collapse;font-size:13px}#restoreCells th{position:sticky;left:0;background:#edf2f7;padding:3px 6px}#restoreCells td{border:1px solid #e0e2e7;padding:0}#restoreCells input{min-height:35px;min-width:65px;width:100%;padding:4px;border:0;border-radius:0}
+.restore-sources{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-width:100%}
+#restoreClose,#restoreApply{flex-shrink:0;white-space:nowrap}
+#restoreDrop button{padding-inline:10px}
 #restoreStatus{color:#51545b;margin:12px 0 0}#restoreStatus[data-error=true],#restoreWarnings{color:#884300}
 #restoreReview{margin-top:12px;padding:14px;background:#f6f7f9;border-radius:10px}#restoreReview h3{font-size:17px}#restoreReview p,#restoreReview ul{margin:6px 0}#restoreReview ul{padding-left:19px}
 #restoreAckWrap{display:block;margin-top:10px}#restoreAck{accent-color:#0066cc}#restoreOpen:focus-visible{outline:3px solid #75abeb}

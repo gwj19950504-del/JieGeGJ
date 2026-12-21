@@ -4024,6 +4024,9 @@
     }
     function saveWarehouseSeq() {
       const field = els.warehouseMonthSeq;
+      // Mirrored keyboards and pasted cells can leave an invisible tab after the number.
+      const trimmed = field.value.trim();
+      if (field.value !== trimmed) field.value = trimmed;
       activeMonthDraft.value = field.value;
       activeMonthDraft.rolledOver = false;
       if (!field.validity.valid) return;
