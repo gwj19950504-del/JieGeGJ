@@ -4969,7 +4969,13 @@
       });
     }
 
-    function selectedRemarks(packaging = null) {
+    function isDirectionalStone(name) {
+      // 只匹配完整款名，允许附带颜色等说明；不按“线石”或“星云石”子串泛匹配。
+      const key = name.normalize("NFKC").trim().replace(/星云石\s*b\s*款/i, "星云石B款").replace(/^5\s*号\s*/, "5号");
+      return /^(?:星云石(?:B款)?|波浪石?|5号波浪石?|粗纹?线石|粗布纹石?)(?=$|[\s(【\[·\-—_/])/.test(key);
+    }
+
+    function selectedRemarks(packaging = null, productNames = []) {
       syncCoatingRemarks();
       const presets = Array.from(document.querySelectorAll(".remarkPreset:checked"))
         .filter((item) => isRemarkPresetAvailable(item.value))
@@ -4980,7 +4986,9 @@
       const custom = els.remarkCustom.value.trim();
       const presetTail = custom.startsWith('【按定制色-擂饭生产】')
         ? presets.filter(item => !custom.includes(item)) : presets;
-      const existing = [custom, ...presetTail].filter(Boolean).join("");
+      const direction = "【注意纹路统一方向】";
+      const autoDirection = !custom.includes(direction) && productNames.some(name => isDirectionalStone(name));
+      const existing = [custom, autoDirection && direction, ...presetTail].filter(Boolean).join("");
       const names = currentWarehouseGroup() === "浙江仓" && currentCategory() === "liujin"
         ? liujinRows().filter(row => Number(row.qty.value) > 0).map(row => zhejiangInputName(row.productName)) : [];
       return window.ZhejiangOrderAliases.remarkPrefix(names, existing) + existing;
@@ -5355,6 +5363,7 @@
         : (shipment && !shipment.ok ? shipment.message : "");
       return {
         detail,
+        productNames: products.map(item => item.productName),
         materialAmount,
         leifanArea,
         extraAmount: coating.amount,
@@ -5405,6 +5414,7 @@
 
       return {
         detail: manualDetail || autoDetail || "请填写其它品类货物明细",
+        productNames: manualDetail ? [] : products.filter(item => item.qty > 0).map(item => item.productName),
         materialAmount,
         extraAmount: customFees.amount,
         extraLines: customFees.lines,
@@ -5983,6 +5993,7 @@
 
       return {
         detail: manualDetail || autoDetail || "请填写水泥板货物明细",
+        productNames: manualDetail ? [] : products.filter(item => item.qty > 0).map(item => item.productName),
         materialAmount,
         extraAmount: accessories.amount,
         extraLines: [],
@@ -6023,7 +6034,7 @@
       const materialAmount = unitPrice * qty;
       const detail = `${productName}${specText}*${qty}片*${money(unitPrice)}=${money(materialAmount)}（${money(unitPrice)}/片）`;
 
-      return { detail, materialAmount, qty, hasInput };
+      return { detail, materialAmount, qty, hasInput, productName };
     }
 
     function cementAccessoryLines() {
@@ -6323,6 +6334,7 @@
 
       return {
         detail: manualDetail || autoDetail,
+        productNames: !manualDetail && qty > 0 ? [productName] : [],
         materialAmount,
         extraAmount: fees.amount,
         extraLines: fees.lines,
@@ -6376,6 +6388,7 @@
 
       return {
         detail: manualDetail || autoDetail,
+        productNames: manualDetail ? [] : products.filter(item => item.area > 0).map(item => item.productName),
         materialAmount,
         extraAmount: holeFee.amount + extraFees.amount,
         extraLines: [...holeFee.lines, ...extraFees.lines],
@@ -6592,7 +6605,7 @@
       const orderWeightPart = hideOrderShippingSummary
         ? ""
         : ((isCustom || hidesWeightPackage(warehouse)) ? "" : [built.weightLine, freightPackageQuestionLine(built.packageLine), dbLine].filter(Boolean).join("\n"));
-      const remark = selectedRemarks(ningboPackaging);
+      const remark = selectedRemarks(ningboPackaging, built.productNames);
       const freightLine = freightText();
       const deliveryPart = (freightLine === "工厂自提" || freightLine === "运费：工厂自提")
         ? (isCement || isCustom ? "运费：工厂自提" : "工厂自提")
