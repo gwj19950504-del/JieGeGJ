@@ -1959,17 +1959,18 @@
       const holeD = noHole ? 0 : Math.max(value("holeD"), 1);
       updateDefaultSixHoleControls();
       const inset = noHole ? 0 : value("holeInset");
-      const marginX = 96;
-      const topMargin = 84;
-      const gap = 150;
-      const footer = 54;
+      const marginX = 128;
+      const topMargin = 96;
+      const gap = 172;
+      const footer = 64;
       const maxW = 1120;
       const maxSingleH = 500;
       const maxWallW = Math.max(...layouts.map((item) => item.data.wallW), 1);
       const maxWallH = Math.max(...layouts.map((item) => item.data.wallH), 1);
       const scale = Math.min(maxW / maxWallW, maxSingleH / maxWallH);
-      const svgW = Math.ceil(maxWallW * scale + marginX * 2 + 190);
-      const totalDrawH = layouts.reduce((sum, item) => sum + (item.data.incomplete ? 150 : item.data.wallH * scale), 0) + Math.max(0, layouts.length - 1) * gap;
+      let svgW = Math.ceil(marginX + Math.max(550, maxWallW * scale + 190));
+      const drawHeight = data => data.incomplete ? 150 : Math.max(106, data.wallH * scale);
+      const totalDrawH = layouts.reduce((sum, item) => sum + drawHeight(item.data), 0) + Math.max(0, layouts.length - 1) * gap;
       const svgH = Math.ceil(totalDrawH + topMargin + footer);
       const svg = els.drawing;
       svg.innerHTML = "";
@@ -2013,11 +2014,11 @@
             "font-size": 14,
             fill: "#62626b",
           });
-          offsetY += 150;
+          offsetY += drawHeight(data) + gap;
           return;
         }
     
-        addText(g, `${wall.name} ${fmt(data.wallW)} x ${fmt(data.wallH)}`, 0, -48, {
+        const heading = addText(g, `${wall.name} ${fmt(data.wallW)} x ${fmt(data.wallH)}`, 0, -62, {
           "font-size": 16,
           "font-weight": 600,
           fill: "#1d1d1f",
@@ -2168,23 +2169,31 @@
           ? "不开孔"
           : `${holeModeLabel(defaultHoleMode, defaultTwoHoleDirection)} | 孔 ${fmt(holeD)} | 距边 ${fmt(inset)}${overrideCount ? ` | 单块调整 ${overrideCount} 处` : ""}`;
         const infoText = `板材尺寸：${fmtBoardSize(data.boardW, data.boardH)} | 留缝 ${fmt(data.jointGap)}（仅板间） | ${holeText} | ${orientation === "horizontal" ? "横向排版" : "竖向排版"}`;
-        const infoY = bottomY + 42;
-        const infoW = Math.min(rightX, Math.max(390, infoText.length * 8.5 + 28));
-        g.appendChild(el("rect", {
+        const infoY = drawHeight(data) + 42;
+        const infoBox = el("rect", {
           x: 0,
           y: infoY - 27,
-          width: infoW,
           height: 28,
           rx: 4,
           fill: "#ffffff",
           stroke: "#555b60",
           "stroke-width": 1,
-        }));
-        addText(g, infoText, 14, infoY - 7, {
+        });
+        g.appendChild(infoBox);
+        const infoLabel = addText(g, infoText, 14, infoY - 7, {
           "font-size": 10,
           "font-weight": 400,
           fill: "#1d1d1f",
         });
+        // A tall narrow wall can be smaller than either its heading or its legend.
+        const textWidth = (node, size) => Math.ceil(node.getComputedTextLength() || node.textContent.length * size);
+        const infoW = textWidth(infoLabel, 10) + 32;
+        infoBox.setAttribute("width", infoW);
+        const titleW = textWidth(heading, 16);
+        if (titleW > maxW) {
+          heading.setAttribute("textLength", maxW);
+          heading.setAttribute("lengthAdjust", "spacingAndGlyphs");
+        }
 
         const buttonX = rightX + 58;
         const buttonY = 18;
@@ -2217,10 +2226,11 @@
         g.appendChild(el("rect", { x:buttonX, y:legendY, width:12, height:12, rx:2, fill:CementRender.palette.board, stroke:"#555b60", "stroke-width":.7 }));
         addText(g, "水泥板 · 中灰", buttonX + 20, legendY + 10, { "font-size":11 });
 
-        const cropX = Math.max(0, marginX - 122);
-        const cropY = Math.max(0, offsetY - 76);
-        const cropRight = marginX + rightX + 56;
-        const cropBottom = offsetY + bottomY + 92;
+        const cropX = 0;
+        const cropY = offsetY - topMargin;
+        const cropRight = marginX + Math.max(rightX + 56, infoW + 16, Math.min(titleW, maxW) + 16);
+        const cropBottom = offsetY + drawHeight(data) + footer;
+        svgW = Math.max(svgW, Math.ceil(cropRight));
         copyRegions[wallIndex] = {
           x: cropX,
           y: cropY,
@@ -2232,8 +2242,11 @@
           panelH: bottomY,
         };
 
-        offsetY += bottomY + gap;
+        offsetY += drawHeight(data) + gap;
       });
+      svg.setAttribute("viewBox", `0 0 ${svgW} ${svgH}`);
+      svg.setAttribute("width", svgW);
+      svg.firstElementChild.setAttribute("width", svgW);
     
       const rawPlan = rawSheetPlan();
       const allPanels = layouts.flatMap((item) => item.data.panels);
