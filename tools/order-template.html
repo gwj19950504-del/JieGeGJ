@@ -6698,6 +6698,7 @@
     }
 
     function checkOrderCopy(category, built) {
+      els.copyBtn.textContent = "复制整段开单信息";
       const floor = document.getElementById("orderPriceCheck");
       floor.hidden = true;
       floor.textContent = "";
@@ -7681,7 +7682,7 @@
       try {
         await navigator.clipboard.writeText(copyText);
         if (remember) window.OrderHistory.save(copyText, savedCategory);
-        els.copyBtn.textContent = "已复制";
+        if (els.result.innerText === copyText) els.copyBtn.textContent = "已复制";
         window.setTimeout(() => { els.copyBtn.textContent = "复制整段开单信息"; }, 1200);
       } catch (error) {
         const range = document.createRange();
