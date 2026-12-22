@@ -961,12 +961,21 @@
       flex: none;
     }
 
+    .checkline .addon-rate {
+      display: inline-block;
+      white-space: nowrap;
+    }
+
     #liujinFields .liujin-price-note {
       flex-wrap: wrap;
       column-gap: 6px;
     }
 
     @media (max-width: 760px) {
+      #otherFields .catalog-addon-options {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 154px), 1fr));
+      }
       #cementFields .checks, #zhejiangAccessorySection .checks {
         display: grid !important;
         grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)) !important;
@@ -2656,8 +2665,8 @@
               <div class="wide">
                 <label class="field-label">附加工艺</label>
                 <div class="checks">
-                  <label class="checkline"><input id="waterproofCoating" type="checkbox">防水 5元/平</label>
-                  <label class="checkline"><input id="wearCoating" type="checkbox">耐磨罩面 8元/平</label>
+                  <label class="checkline"><input id="waterproofCoating" type="checkbox"><span>防水 <span class="addon-rate">5元/平</span></span></label>
+                  <label class="checkline"><input id="wearCoating" type="checkbox"><span>耐磨罩面 <span class="addon-rate">8元/平</span></span></label>
                 </div>
               </div>
               <section id="repairAgentSection" class="wide repair-agent-section">
@@ -2718,7 +2727,7 @@
                   </div>
                   <div>
                     <label class="field-label">价格选项</label>
-                    <div class="checks">
+                    <div class="checks catalog-addon-options">
                       <label class="checkline catalog-print-addon"><input class="ningbo-print-addon" type="checkbox">打印 +10元/平</label>
                       <label class="checkline ningbo-only-addon"><input class="ningbo-uv-addon" type="checkbox">UV +10元/平</label>
                       <label class="checkline ningbo-only-addon"><input class="ningbo-metal-addon" type="checkbox">金属色 +5元/平</label>
@@ -4612,7 +4621,7 @@
                 </div>
                 <div>
                   <label class="field-label">价格选项</label>
-                  <div class="checks">
+                  <div class="checks catalog-addon-options">
                     <label class="checkline catalog-print-addon"><input class="ningbo-print-addon" type="checkbox">打印 +10元/平</label>
                     <label class="checkline ningbo-only-addon"><input class="ningbo-uv-addon" type="checkbox">UV +10元/平</label>
                     <label class="checkline ningbo-only-addon"><input class="ningbo-metal-addon" type="checkbox">金属色 +5元/平</label>
