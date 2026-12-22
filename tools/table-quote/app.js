@@ -65,7 +65,7 @@
             || (data.different && product.warehouse && !/浙江/.test(product.warehouse)))) return '';
         if (data.different && product.warehouse && !/浙江/.test(product.warehouse)) return '';
         return window.JieGeProductData.quoteFloorHint(engraving?.name || product.name,product.category,
-            product.width,product.height,product.thickness,product.name);
+            product.width,product.height,product.thickness,product.name,product.price,product.mode!=='area');
     }
     const quickSizes = [[1200,600,6],[1220,2440,6],[1220,3050,6],[1200,2440,2],[1200,3000,2]];
     const dateNow = () => { const d = new Date(); return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'); };
@@ -196,6 +196,7 @@
         all('.row-amount').forEach((el,i)=>{
             const row=result.rows[i], p=data.products[i];
             const hint=productFloorHint(p,data);
+            el.classList.toggle('low-price',hint.includes('低于销售底价'));
             el.textContent='面积 '+money(row.area)+' ㎡　·　材料 ¥'+money(row.amount)+hint;
         });
         const hasPrice=data.products.some(p=>p.price!=='' && +p.qty>0);

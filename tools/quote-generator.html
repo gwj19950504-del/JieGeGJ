@@ -1894,7 +1894,7 @@
   </main>
 
   <script src="input-validation.js?v=20260919-1"></script>
-  <script src="product-data.js?v=20261201-1"></script>
+  <script src="product-data.js?v=20261222-2"></script>
   <script src="zhejiang-order-aliases.js?v=20261110-1"></script>
   <script src="best-rates.js?v=20261008-1"></script>
   <script src="freight-gold-core.js?v=20261030-1"></script>
@@ -2036,11 +2036,11 @@
       return { width, height };
     }
 
-    function editorFloorHint(name, spec, size) {
+    function editorFloorHint(name, spec, size, offered, bySheet) {
       if (!size) return "";
       const thickness = /[x×*]\s*\d+(?:\.\d+)?\s*[x×*]\s*([\d.]+(?:\s*[-~～至—]\s*[\d.]+)?)/i.exec(spec)?.[1];
       const engraving = findEngraving(name);
-      return productData.quoteFloorHint(engraving?.name || name,"",size.width*1000,size.height*1000,thickness,spec);
+      return productData.quoteFloorHint(engraving?.name || name,"",size.width*1000,size.height*1000,thickness,spec,offered,bySheet);
     }
 
     function formatSpecForQuote(text) {
@@ -2418,7 +2418,8 @@
       card.querySelector(".multi-original-price-label").textContent = pricingMode === "sheet" ? "原价（元/张，可不填）" : "原价（元/平方，可不填）";
       card.querySelector(".multi-unit-price-label").textContent = pricingMode === "sheet" ? "折扣优惠价（元/张）" : "折扣优惠价（元/平方）";
       card.querySelector(".multi-spec-tip").textContent = specSize ? `已识别：宽 ${meterText(specSize.width)} 米，高 ${meterText(specSize.height)} 米` : "未识别宽高，请按 1220*3050 或 1.22*3.05 这类格式填写。";
-      card.querySelector(".multi-spec-tip").textContent += editorFloorHint(card.querySelector(".multi-product").value,spec,specSize);
+      card.querySelector(".multi-spec-tip").textContent += editorFloorHint(card.querySelector(".multi-product").value,
+        spec, specSize, card.querySelector(".multi-unit-price").value, pricingMode === "sheet");
       return {
         product: card.querySelector(".multi-product").value.trim(),
         spec,
@@ -2597,7 +2598,7 @@
       els.originalPriceLabel.textContent = isSheetPricing ? "原价（元/张，可不填）" : "原价（元/平方，可不填）";
       els.unitPriceLabel.textContent = isSheetPricing ? "折扣优惠价（元/张）" : "折扣优惠价（元/平方）";
       els.specTip.textContent = specSize ? `已识别：宽 ${meterText(specSize.width)} 米，高 ${meterText(specSize.height)} 米` : "未识别宽高，请按 1220*3050 或 1.22*3.05 这类格式填写。";
-      els.specTip.textContent += editorFloorHint(product,spec,specSize);
+      els.specTip.textContent += editorFloorHint(product,spec,specSize,els.unitPrice.value,isSheetPricing);
       const rawMaterial = isSheetPricing ? quantity * unitPrice : (specSize ? specSize.width * specSize.height * quantity * unitPrice : 0);
       const materialFee = sanSheSiRu(rawMaterial);
       const baseTotal = materialFee + boxFee + freightFee;

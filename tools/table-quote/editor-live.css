@@ -25,6 +25,7 @@
 .restore-sources{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-width:100%}
 #restoreClose,#restoreApply{flex-shrink:0;white-space:nowrap}
 #restoreDrop button{padding-inline:10px}
+.chrome .row-amount.low-price{color:#a23f09!important;font-weight:600;overflow-wrap:anywhere}
 /* 小高度也让选图、粘贴和确认留在视口内；原图、核对信息仍在正文内滚动。 */
 @media screen and (max-height:460px) and (orientation:landscape){
   #restoreDialog{max-height:calc(100dvh - 8px);margin:auto}

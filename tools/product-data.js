@@ -2458,7 +2458,7 @@
   }
 
   // 报价编辑器的内部参考：匹配产品与规格，不填客户报价，也不参与算价。
-  function quoteFloorHint(name, category, widthMm, heightMm, thickness, description = "") {
+  function quoteFloorPrice(name, category, widthMm, heightMm, thickness, description = "") {
     const text = String(name || "").trim(), cat = String(category || "").trim();
     if (!text && !cat) return "";
     if (/(?:宁波|美利来|上海|武汉|淮海|昌盛)(?:仓|柔岩)/.test(cat+text)) return "";
@@ -2467,7 +2467,7 @@
       const sides=[Number(widthMm),Number(heightMm)].sort((a,b)=>a-b);
       const relevant=!cat || /鎏金|艺术板|雕刻|砖纹/.test(cat) || cat===carved.series;
       return relevant && sides[0]===1220 && sides[1]===2440 && Number(thickness)===carved.thickness
-        ? "　底价参考："+carved.price+"元/㎡" : "";
+        ? carved.price : "";
     }
     if (/雕刻/.test(cat)) return "";
     const sandCat = /砂岩|陨石/.test(cat), goldCat = /鎏金|艺术板/.test(cat);
@@ -2484,7 +2484,19 @@
     if (thick && !(spec.material === "hard" ? /^6(?:\.0+)?$/ : /^(?:2(?:\.0+)?|3(?:\.0+)?|2-3)$/).test(thick)) return "";
     const price = sand ? sandstoneFloor(text, spec)
       : findLiujinSeriesPrice(window.ZhejiangOrderAliases?.priceName(text) || text, spec.value === "hard-600" ? "hard-2440" : spec.value);
-    return typeof price === "number" ? "　底价参考："+price+"元/㎡" : "";
+    return typeof price === "number" ? price : "";
+  }
+
+  function belowFloor(price, offered, sheetArea = 1) {
+    if (!(price > 0) || !(sheetArea > 0) || !String(offered ?? "").trim()) return false;
+    return Math.round(Number(offered) * 100) < Math.round((price * sheetArea + 1e-9) * 100);
+  }
+
+  function quoteFloorHint(name, category, widthMm, heightMm, thickness, description = "", offered = "", bySheet = false) {
+    const price = quoteFloorPrice(name, category, widthMm, heightMm, thickness, description);
+    if (!(price > 0)) return "";
+    const low = belowFloor(price, offered, bySheet ? widthMm * heightMm / 1000000 : 1);
+    return (low ? "　低于销售底价：" : "　底价参考：") + price + "元/㎡";
   }
 
   const concrete168PackagingNote = "168清水板、透光板订单总面积不足5㎡时：小板（1200*600mm）包装费100元；大板（1200*2400mm或单件面积1.5㎡以上）包装费150元。";
@@ -2519,7 +2531,7 @@
     liujinSeriesPriceGroups,
     sandstoneSpecs,
     sandstoneFloor,
-    quoteFloorHint,
+    quoteFloorPrice, quoteFloorHint, belowFloor,
     concretePriceTable,
     ningboProductCatalog,
     meililaiProductCatalog,

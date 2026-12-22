@@ -2444,7 +2444,7 @@
       color: #334155 !important;
     }
 
-    #orderReview, #orderChanges {
+    #orderReview, #orderChanges, #orderPriceCheck {
       margin: 12px 0;
       padding: 12px 14px;
       line-height: 1.6;
@@ -3183,6 +3183,7 @@
           </div>
           <div id="result" class="result-box" contenteditable="true" spellcheck="false"></div>
           <div id="orderReview" role="status" hidden></div>
+          <div id="orderPriceCheck" role="status" hidden></div>
           <div id="orderChanges" hidden>
             <div id="orderChangesText" role="status"></div>
             <div id="orderFeeChoices" class="actions"></div>
@@ -3278,7 +3279,7 @@
   <datalist id="ningboProductList"></datalist>
 
   <script src="input-validation.js?v=20260919-1"></script>
-  <script src="product-data.js?v=20261201-1"></script>
+  <script src="product-data.js?v=20261222-2"></script>
   <script src="zhejiang-order-aliases.js?v=20261110-1"></script>
   <script src="best-rates.js?v=20261008-1"></script>
   <script src="freight-gold-core.js?v=20261030-1"></script>
@@ -6644,7 +6645,38 @@
       return null;
     }
 
+    // 只复用当前仓、当前规格有明确销售底价的匹配结果。无匹配时不推定价格。
+    function orderFloorWarnings(category, rows) {
+      const warnings = [];
+      for (const row of rows) {
+        if (row.manual || !row.productName.value.trim()) continue;
+        let floor, area = 1;
+        if ((category === "liujin" || category === "sandstone") && currentWarehouseGroup() === "浙江仓") {
+          const product = readLiujinProduct(row);
+          const spec = product.spec;
+          const engraving = engravingMatchForRow(row);
+          floor = productData.quoteFloorPrice(product.productName, category === "sandstone" ? "砂岩板" : "鎏金板",
+            Math.round(spec.width * 1000), Math.round(spec.length * 1000),
+            engraving?.thickness || (spec.material === "soft" ? "2-3" : 6), spec.label);
+        } else if (category === "other" && isCatalogWarehouseActive()) {
+          const product = findNingboProduct(row.productName.value, false);
+          if (!product || !ningboProductForSelectedSpec(product, row)) continue;
+          floor = ningboEffectiveSqmPrice(product, row);
+          if (row.sqmPrice !== row.unitPrice) area = areaFromSpecText(row.specText.value);
+        } else if (category === "songnuo" && !row.materialAmount.value.trim()) {
+          floor = concretePriceMatch(row).price;
+        }
+        if (productData.belowFloor(floor, row.unitPrice.value, area)) {
+          warnings.push(`产品 ${row.index} 低于销售底价 ${money(floor)} 元/㎡，请核对单价。`);
+        }
+      }
+      return warnings;
+    }
+
     function checkOrderCopy(category, built) {
+      const floor = document.getElementById("orderPriceCheck");
+      floor.hidden = true;
+      floor.textContent = "";
       const review = document.getElementById("orderReview");
       review.hidden = true;
       review.textContent = "";
@@ -6657,6 +6689,8 @@
         return;
       }
       const rows = orderCheckRows(category);
+      floor.textContent = orderFloorWarnings(category, rows).join("\n");
+      floor.hidden = !floor.textContent;
       const issue = orderMissingField(category, rows);
       if (!issue) {
         if (els.copyBtn.disabled) return;
