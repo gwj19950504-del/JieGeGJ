@@ -2461,7 +2461,12 @@
     #orderFeeChoices[hidden] { display: none !important; }
     #orderFeeChoices { display: grid; grid-template-columns: minmax(0,1fr); gap: 8px; margin-top: 8px; }
     #orderFeeChoices .fee-choice { display:flex; flex-wrap:wrap; gap:8px; }
-    #orderFeeChoices button { min-width:0; flex:1 1 145px; }
+    #orderChanges { white-space:normal; }
+    #orderChangesText { white-space:pre-line; }
+    #orderFeeChoices button {
+      min-width:min-content; flex:1 1 145px;
+      padding-inline:8px !important; font-size:14px !important; white-space:nowrap;
+    }
     #orderHistory { margin-top:18px; border-top:1px solid #e5e5ea; padding-top:8px; }
     #orderHistory summary { cursor:pointer; overflow-wrap:anywhere; padding:12px 0; color:#0059a8; font-weight:650; }
     #orderHistoryResults details { border-top:1px solid #e5e5ea; font-size:14px; line-height:1.65; }
