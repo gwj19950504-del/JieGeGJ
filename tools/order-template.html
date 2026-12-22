@@ -4427,6 +4427,7 @@
           value: control.value,
           checked: Boolean(control.checked),
           autoPrice: control.dataset.autoPrice || "",
+          catalogSpec: control.dataset.catalogSpec || "",
           zhejiangAlias: control.dataset.zhejiangAlias || "",
           manualOverride: control.dataset.manualOverride || "",
           liujinAutoPrice: control.dataset.liujinAutoPrice || "",
@@ -4449,6 +4450,7 @@
         control.value = saved.value;
         if (control.type === "checkbox" || control.type === "radio") control.checked = saved.checked;
         if (saved.autoPrice) control.dataset.autoPrice = saved.autoPrice;
+        if (saved.catalogSpec) control.dataset.catalogSpec = saved.catalogSpec;
         if (saved.zhejiangAlias) control.dataset.zhejiangAlias = saved.zhejiangAlias;
         if (saved.manualOverride) control.dataset.manualOverride = saved.manualOverride;
         if (saved.liujinAutoPrice) control.dataset.liujinAutoPrice = saved.liujinAutoPrice;
@@ -5800,6 +5802,11 @@
       row.catalogNote?.classList.add("hidden");
       if (!showTools) {
         if (isCatalogWarehouseActive()) {
+          // 未匹配时只撤回目录带入的规格，保留手填尺寸及砖纹专用小规格。
+          if (!brickFamily && row.specText?.dataset.catalogSpec) {
+            if (row.specText.value === row.specText.dataset.catalogSpec) row.specText.value = "";
+            delete row.specText.dataset.catalogSpec;
+          }
           if (row.sqmPrice.dataset.manualOverride !== "1" && row.sqmPrice.value === row.sqmPrice.dataset.autoPrice) row.sqmPrice.value = "";
           delete row.sqmPrice.dataset.autoPrice;
           if (row.matchTools) delete row.matchTools.dataset.product;
@@ -6464,9 +6471,13 @@
         const manualMaterial = !isCatalogWarehouseActive()
           && els.otherMaterialAmount.value.trim() !== '' && els.otherDetail.value.trim() !== '';
         if (manualMaterial) return '';
-        const invalidIndex = otherRows().findIndex((row) => Number(row.qty.value) > 0
+        const rows = otherRows();
+        const invalidIndex = rows.findIndex((row) => Number(row.qty.value) > 0
           && row.unitPrice.value.trim() === '' && !(areaFromSpecText(row.specText.value) > 0));
         if (invalidIndex >= 0) return `产品${invalidIndex + 1}规格无法识别，不能自动按平方计价。请修正规格、填写已确认的单片价，或同时填写人工明细和材料总额。`;
+        const missingPrice = rows.findIndex(row => Number(row.qty.value) > 0
+          && row.unitPrice.value.trim() === '' && row.sqmPrice?.value.trim() === '');
+        if (missingPrice >= 0) return `产品${missingPrice + 1}缺少单价，请填写平方单价或已确认的单片价后再复制。`;
       }
       if ((category === 'liujin' || category === 'sandstone') && usesManualSpec(currentWarehouse())) {
         const invalidIndex = liujinRows().findIndex((row) => Number(row.qty.value) > 0
