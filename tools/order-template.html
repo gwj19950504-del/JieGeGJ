@@ -6572,6 +6572,17 @@
 
     // 明细里只有实际参与本单计算的行才校验；手写明细和明确的材料额仍可独立开单。
     function orderCheckRows(category) {
+      if (category === "other" || category === "liujin" || category === "sandstone") {
+        const other = category === "other";
+        if (other && !isCatalogWarehouseActive() && els.otherDetail.value.trim() && els.otherMaterialAmount.value.trim()) return [];
+        const rows = other ? otherRows() : liujinRows();
+        const fields = rows.map((row, i) => ({
+          ...row, index: i + 1, specText: other || usesManualSpec(currentWarehouse()) ? row.specText : row.specSelect,
+          unitPrice: other && row.unitPrice.value.trim() ? row.unitPrice : row.sqmPrice
+        }));
+        const used = fields.filter(row => Number(row.qty.value) > 0);
+        return used.length ? used : fields.slice(0, 1);
+      }
       if (category === "custom") {
         if (els.customDetail.value.trim()) return [];
         return [{ productName: els.customProductName, specText: els.customSpecText, qty: els.customQty,
@@ -6592,9 +6603,13 @@
         .filter(row => !(manual && row.materialAmount?.value.trim()));
     }
 
-    function orderMissingField(category, built) {
-      for (const row of orderCheckRows(category)) {
+    function orderMissingField(category, rows) {
+      for (const row of rows) {
         const missing = (field, label) => ({ field, message: `产品 ${row.index} 缺${label}，请补齐后再复制。` });
+        if (!row.manual && !row.productName.value.trim()) return missing(row.productName, "款式名称");
+        if (!row.manual && !(category === "custom" && row.byArea) && !row.specText.value.trim()) {
+          return missing(row.specText, "规格");
+        }
         if (!(Number(row.qty.value) > 0)) return missing(row.qty, row.byArea ? "面积" : "数量");
         if (!row.unitPrice.value.trim()) return missing(row.unitPrice, "单价");
       }
@@ -6609,7 +6624,8 @@
         if (!els.result.innerText.trim()) els.copyBtn.disabled = true;
         return;
       }
-      const issue = orderMissingField(category, built);
+      const rows = orderCheckRows(category);
+      const issue = orderMissingField(category, rows);
       if (!issue) return;
       if (!els.copyBtn.disabled) {
         els.result.textContent = issue.message;
