@@ -5417,7 +5417,7 @@
       const isMeililai = isMeililaiWarehouseActive();
       const isCatalog = isNingbo || isMeililai;
       const manualDetail = isCatalog ? "" : els.otherDetail.value.trim();
-      const products = otherRows().map(readOtherProduct).filter((item) => item.qty > 0);
+      const products = otherRows().map(row => readOtherProduct(row, isNingbo)).filter((item) => item.qty > 0);
       const autoMaterialAmount = products.reduce((sum, item) => sum + item.materialAmount, 0);
       const materialOverride = isCatalog || els.otherMaterialAmount.value.trim() === "" ? null : numberValue(els.otherMaterialAmount);
       const materialAmount = materialOverride === null ? autoMaterialAmount : materialOverride;
@@ -5902,7 +5902,18 @@
       els.ningboProductList.innerHTML = uniqueNingboProducts([...ningboProductCatalog, ...meililaiProductGroups]).map((item) => `<option value="${item.name}"></option>`).join("");
     }
 
-    function readOtherProduct(row) {
+    function ningboAreaLine(qty, unitPrice) {
+      // 原始面积价乘片数后才取到分；逐行相加，正文、材料合计和 KD 共用这笔金额。
+      const raw = unitPrice * qty;
+      const cents = Math.round((raw + Math.abs(raw) * Number.EPSILON * 2) * 100);
+      const short = money(unitPrice);
+      // 两位展示足以复算时保持原格式，否则保留面积换算所需的小数，不反算单片价。
+      const unit = Math.round(Number(short) * 100) * qty === cents
+        ? short : String(Number(unitPrice.toFixed(8)));
+      return { amount: cents / 100, detail: `${qty}片*${unit}=${money(cents / 100)}` };
+    }
+
+    function readOtherProduct(row, ningbo = false) {
       const productName = row.productName.value.trim() || "请填写其它品类产品";
       const specText = row.specText.value.trim() || "请填写规格";
       const qty = Math.max(0, Number.parseInt(row.qty.value || "0", 10) || 0);
@@ -5910,18 +5921,20 @@
       const autoUnitPrice = sqmPrice * areaFromSpecText(specText);
       const hasManualUnitPrice = row.unitPrice.value.trim() !== "";
       const unitPrice = hasManualUnitPrice ? numberValue(row.unitPrice) : autoUnitPrice;
-      const materialAmount = unitPrice * qty;
+      const areaLine = ningbo && !hasManualUnitPrice ? ningboAreaLine(qty, unitPrice) : null;
+      const materialAmount = areaLine ? areaLine.amount : unitPrice * qty;
       const priceNote = hasManualUnitPrice
         ? `（${money(unitPrice)}/片）`
         : (sqmPrice ? `（${money(sqmPrice)}/平）` : "");
-      const detail = `${productName}${specText}*${piecePriceDetail(qty, unitPrice, materialAmount)}${priceNote}`;
+      const multiplication = areaLine ? areaLine.detail : piecePriceDetail(qty, unitPrice, materialAmount);
+      const detail = `${productName}${specText}*${multiplication}${priceNote}`;
 
       return { detail, materialAmount, qty, productName, specText };
     }
 
     function ningboFreightRows() {
       return otherRows()
-        .map(readOtherProduct)
+        .map(row => readOtherProduct(row))
         .filter((item) => item.qty > 0 && item.productName && item.specText && item.specText !== "请填写规格");
     }
 
@@ -7457,7 +7470,7 @@
     els.fillNingboBtn.addEventListener("click", fillNingboDemo);
     els.fillSongnuoBtn.addEventListener("click", fillSongnuoDemo);
   </script>
-  <script src="order-import.js?v=20261207-2"></script>
+  <script src="order-import.js?v=20261222-1"></script>
   <script src="order-import-app.js?v=20261222-1"></script>
 </body>
 </html>

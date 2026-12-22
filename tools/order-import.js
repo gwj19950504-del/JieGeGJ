@@ -111,7 +111,7 @@
     return first * second / 1000000;
   }
 
-  function parseProduct(segment, errors, warnings, notices, productIndex) {
+  function parseProduct(segment, errors, warnings, notices, productIndex, warehouse) {
     const number = NUMBER;
     const productPattern = new RegExp(
       `^(?<nameSpec>.*?)\\s*[＊*×xX]\\s*(?<quantity>${number})\\s*` +
@@ -128,11 +128,8 @@
     if (!Number.isFinite(rawQuantity) || rawQuantity <= 0 || !Number.isSafeInteger(rawQuantity) && unit === 'piece') {
       addUnique(errors, `产品${productIndex}数量无效；片数必须是正整数，面积须为正数。`);
     }
-    const unitPrice = parseMoney(match.groups.unitPrice);
+    let unitPrice = parseMoney(match.groups.unitPrice);
     const lineAmount = parseMoney(match.groups.lineAmount);
-    if (unitPrice === null || lineAmount === null) {
-      addUnique(errors, `产品${productIndex}单价或小计须为非负金额，最多两位小数。`);
-    }
 
     const split = findSpec(match.groups.nameSpec.trim());
     if (!split.name) addUnique(errors, `产品${productIndex}名称为空。`);
@@ -161,6 +158,16 @@
       }
     }
 
+    // 只接受可用原规格与平方价复算的宁波换算单价。手填片价、小计及费用仍限两位。
+    if (unitPrice === null && warehouse === '宁波仓' && unit === 'piece' && priceBasis === 'area'
+        && /^\d+\.\d{3,8}$/.test(match.groups.unitPrice)) {
+      const area = specArea(split.spec);
+      const precise = Number(match.groups.unitPrice);
+      if (area && Number.isFinite(precise) && Math.abs(precise - area * basisPrice) < 1e-8) unitPrice = precise;
+    }
+    if (unitPrice === null || lineAmount === null) {
+      addUnique(errors, `产品${productIndex}单价或小计须为非负金额，最多两位小数。`);
+    }
     const product = {
       name: split.name,
       spec: split.spec,
@@ -324,7 +331,7 @@
     ];
 
     for (const segment of segments) {
-      const product = parseProduct(segment, errors, warnings, notices, state.products.length + 1);
+      const product = parseProduct(segment, errors, warnings, notices, state.products.length + 1, state.warehouse);
       if (product) {
         state.products.push(product);
         foundFeeOrProduct = true;
