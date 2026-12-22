@@ -5416,6 +5416,7 @@
 
       return {
         detail: manualDetail || autoDetail || "请填写其它品类货物明细",
+        hasManualDetail: Boolean(manualDetail),
         productNames: manualDetail ? [] : products.map(item => item.productName),
         materialAmount,
         extraAmount: customFees.amount,
@@ -6512,6 +6513,11 @@
       if (!manualResultMode) els.result.textContent = error;
     }
 
+    function needsProductQuantity(category, built) {
+      return (category === "liujin" || category === "sandstone" || category === "other")
+        && !built.hasManualDetail && !(built.qty > 0);
+    }
+
     function calculate() {
       syncWarehouseMonth();
       const paymentDetails = syncOrderPaymentDetails();
@@ -6703,6 +6709,12 @@
           : ` 本单推广费 ${money(promotionFee)} 已扣入 KD。`;
       }
       applyOrderValidation();
+      // 缺少整单片数只限制自动正文，不拦截运费询价和手工编辑。
+      if (!manualResultMode && !els.copyBtn.disabled && needsProductQuantity(category, built)) {
+        els.copyBtn.disabled = true;
+        els.kdPreview.textContent = "-";
+        els.result.textContent = "请至少填写一款产品的片数后再复制开单信息。";
+      }
     }
 
     // Only fields the preset takes over belong to its return draft. Receiver, quantity,
