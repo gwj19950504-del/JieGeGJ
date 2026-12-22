@@ -957,6 +957,20 @@
     .liujin-price-note b {
       color: #6b7280 !important;
       font-weight: 850;
+      white-space: nowrap;
+      flex: none;
+    }
+
+    #liujinFields .liujin-price-note {
+      flex-wrap: wrap;
+      column-gap: 6px;
+    }
+
+    @media (max-width: 760px) {
+      #cementFields .checks, #zhejiangAccessorySection .checks {
+        display: grid !important;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)) !important;
+      }
     }
 
     @media (max-width: 760px) {
