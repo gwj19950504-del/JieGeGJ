@@ -4428,6 +4428,7 @@
           checked: Boolean(control.checked),
           autoPrice: control.dataset.autoPrice || "",
           catalogSpec: control.dataset.catalogSpec || "",
+          importedFor: control.dataset.importedFor || "",
           zhejiangAlias: control.dataset.zhejiangAlias || "",
           manualOverride: control.dataset.manualOverride || "",
           liujinAutoPrice: control.dataset.liujinAutoPrice || "",
@@ -4451,6 +4452,7 @@
         if (control.type === "checkbox" || control.type === "radio") control.checked = saved.checked;
         if (saved.autoPrice) control.dataset.autoPrice = saved.autoPrice;
         if (saved.catalogSpec) control.dataset.catalogSpec = saved.catalogSpec;
+        if (saved.importedFor) control.dataset.importedFor = saved.importedFor;
         if (saved.zhejiangAlias) control.dataset.zhejiangAlias = saved.zhejiangAlias;
         if (saved.manualOverride) control.dataset.manualOverride = saved.manualOverride;
         if (saved.liujinAutoPrice) control.dataset.liujinAutoPrice = saved.liujinAutoPrice;
@@ -4523,6 +4525,7 @@
 
     function renderOtherAdditionalProducts() {
       const previousState = captureControlState(els.otherAdditionalProducts);
+      const matches = otherRows().map(row => row.matchTools?.dataset.product);
       const count = currentOtherProductCount();
       const rows = [];
       for (let index = 2; index <= count; index += 1) {
@@ -4574,6 +4577,9 @@
       els.otherAdditionalProducts.innerHTML = rows.join("");
       bindOtherRowEvents();
       restoreControlState(els.otherAdditionalProducts, previousState);
+      otherRows().forEach((row, index) => {
+        if (index > 0 && matches[index]) row.matchTools.dataset.product = matches[index];
+      });
       syncNingboRows(false);
       calculate();
     }
@@ -4670,6 +4676,7 @@
           if (input.dataset.otherRowBound === "1") return;
           input.dataset.otherRowBound = "1";
           input.addEventListener("input", (event) => {
+            delete input.dataset.importedFor;
             if (input === row.productName) {
               renderNingboSuggestions(row);
               syncNingboProductRow(row, true, false);
@@ -4990,7 +4997,11 @@
         ? presets.filter(item => !custom.includes(item)) : presets;
       const direction = "【注意纹路统一方向】";
       const autoDirection = !custom.includes(direction) && productNames.some(name => isDirectionalStone(name));
-      const existing = [custom, autoDirection && direction, ...presetTail].filter(Boolean).join("");
+      const offset = Number(els.remarkCustom.dataset?.directionOffset);
+      const insertAt = Number.isInteger(offset) ? offset : custom.length;
+      const withDirection = autoDirection
+        ? custom.slice(0, insertAt) + direction + custom.slice(insertAt) : custom;
+      const existing = [withDirection, ...presetTail].filter(Boolean).join("");
       const names = currentWarehouseGroup() === "浙江仓" && currentCategory() === "liujin"
         ? liujinRows().filter(row => Number(row.qty.value) > 0).map(row => zhejiangInputName(row.productName)) : [];
       return window.ZhejiangOrderAliases.remarkPrefix(names, existing) + existing;
@@ -5764,6 +5775,7 @@
 
     function applyNingboSpecSelection(row) {
       if (!row.specSelect) return;
+      delete row.specText.dataset.importedFor;
       row.specText.value = isMeililaiWarehouseActive()
         ? (row.specSelect.selectedOptions?.[0]?.dataset.spec || "")
         : row.specSelect.value;
@@ -5788,6 +5800,15 @@
 
     function syncNingboProductRow(row, allowPartial = false, replacePartialName = false) {
       const isMeililai = isMeililaiWarehouseActive();
+      // 旧单价和原规格只属于原款。改片数不触碰；用户另行手填的字段也不在这里清除。
+      for (const input of [row.specText, row.sqmPrice, row.unitPrice]) {
+        const original = input?.dataset.importedFor;
+        if (!original || original === normalizeLookupText(row.productName.value)) continue;
+        input.value = "";
+        delete input.dataset.importedFor;
+        delete input.dataset.manualOverride;
+        delete input.dataset.autoPrice;
+      }
       row.productName.placeholder = isMeililai
         ? "例如 榉木板 / 阡陌石 / 辰美小星月"
         : (isNingboWarehouseActive() ? "例如 20圆柱（3D圆柱黄）" : "例如 产品名称");
@@ -7419,6 +7440,7 @@
       }
     });
 
+    els.remarkCustom.addEventListener("input", () => { delete els.remarkCustom.dataset.directionOffset; });
     els.result.addEventListener("input", () => {
       if (renderingResult) return;
       manualResultMode = true;
@@ -7436,6 +7458,6 @@
     els.fillSongnuoBtn.addEventListener("click", fillSongnuoDemo);
   </script>
   <script src="order-import.js?v=20261207-2"></script>
-  <script src="order-import-app.js?v=20261207-2"></script>
+  <script src="order-import-app.js?v=20261222-1"></script>
 </body>
 </html>

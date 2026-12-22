@@ -138,6 +138,12 @@
         setValue(row.qty,item.quantity);
         manualPrice(row.sqmPrice,item.priceBasis==='area'?item.basisPrice:'');
         setValue(row.unitPrice,item.priceBasis==='piece' || !areaFromSpecText(item.spec)?item.unitPrice:'');
+        if (isCatalogWarehouseActive()) {
+          delete row.specText.dataset.catalogSpec;
+          for (const field of [row.specText, row.sqmPrice, row.unitPrice]) {
+            field.dataset.importedFor = normalizeLookupText(item.name);
+          }
+        }
       });
       setValue(els.otherDb,state.fees.db || '');
     } else if (plan.category==='liujin' || plan.category==='sandstone') {
@@ -195,7 +201,19 @@
     if(state.allocation) {els.allocationEnabled.checked=true;setValue(els.allocationText,state.allocation);}
     syncRemarkPresetAvailability();
     document.querySelectorAll('.remarkPreset').forEach(node=>node.checked=false);
-    const remark=state.remark==='无'?'':state.remark;
+    let remark=state.remark==='无'?'':state.remark;
+    // 自动方向标签位于手写内容和固定快捷备注之间。只拆这一处，手写说明原样保留。
+    const direction='【注意纹路统一方向】';
+    const offset=remark.lastIndexOf(direction);
+    if (offset>=0 && plan.category==='other' && isCatalogWarehouseActive()
+        && state.products.some(item=>isDirectionalStone(item.name))) {
+      const tail=remark.slice(offset+direction.length);
+      const presets=Array.from(document.querySelectorAll('.remarkPreset'),node=>node.value);
+      if (!presets.reduce((rest,value)=>rest.startsWith(value)?rest.slice(value.length):rest,tail).trim()) {
+        els.remarkCustom.dataset.directionOffset=String(offset);
+        remark=remark.slice(0,offset)+tail;
+      }
+    }
     els.remarkCustom.value=[remark,state.processingNote && !remark.includes(state.processingNote)?'加工说明：'+state.processingNote:''].filter(Boolean).join('\n');
     manualResultMode=false;
     calculate();
