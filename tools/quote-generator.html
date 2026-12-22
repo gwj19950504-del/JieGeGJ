@@ -2464,6 +2464,7 @@
           quantity: money(els.quantity.value)
         }];
 
+      if (sourceItems.some(item => (item.product || item.spec) && (!Number.isSafeInteger(item.quantity) || item.quantity <= 0))) return [];
       return sourceItems
         .filter((item) => isGoldQuoteProduct(item.product, item.spec))
         .map((item) => {
@@ -2478,6 +2479,7 @@
     }
 
     function setQuoteBestResult(result = {}) {
+      els.copyQuoteBestBtn.disabled = result.quoted === false || !result.quoteText || !result.totalText;
       els.quoteBestTotal.textContent = result.totalText || "-";
       els.quoteBestQuote.textContent = result.quoteText || "请填写鎏金板产品、规格、数量和地址";
       els.quoteBestProcess.textContent = result.processText || "自动显示计算过程";
@@ -2488,6 +2490,7 @@
     }
 
     function setQuoteFreightEmpty(message, notice = "会跟随上方鎏金板报价自动更新。") {
+      els.copyQuoteFreightBtn.disabled = true;
       els.quoteFreightWeight.textContent = "-";
       els.quoteFreightPackage.textContent = "-";
       els.quoteFreightDb.textContent = "-";
@@ -2530,6 +2533,7 @@
       }
 
       const address = els.quoteFreightAddress.value.trim() || "请粘贴地址";
+      els.copyQuoteFreightBtn.disabled = false;
       const template = `${address}\n\n${shipment.weightLine}\n${shipment.packageLine}\n${shipment.dbLine}`;
       els.quoteFreightWeight.innerHTML = `${shipment.weightLine}<span class="shipment-lines">${shipment.detailLine}</span>`;
       els.quoteFreightPackage.textContent = shipment.packageLine;
@@ -3103,6 +3107,11 @@
     els.copyQuoteFreightBtn.addEventListener("click", async () => {
       render();
       if (els.copyQuoteFreightBtn.disabled) return;
+      if (!els.quoteFreightAddress.value.trim()) {
+        els.quoteFreightNotice.textContent = "请先填写收货地址，再复制运费提问。";
+        els.quoteFreightAddress.focus();
+        return;
+      }
       await navigator.clipboard.writeText(els.quoteFreightBox.textContent);
       els.copyQuoteFreightBtn.textContent = "已复制";
       setTimeout(() => { els.copyQuoteFreightBtn.textContent = "复制运费提问"; }, 1200);

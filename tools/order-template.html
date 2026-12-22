@@ -6004,6 +6004,7 @@
           address || "请填写收货地址",
           "",
           "以下项目无法自动计算，请人工确认：",
+          ...ningboFreightRows().map(row => `${row.productName}${row.specText}*${row.qty}片`),
           ...calc.warnings.map((item) => `提示：${item}`)
         ].join("\n");
       }
@@ -6546,6 +6547,8 @@
       const cementFreightError = isCementWarehouse() ? cementFreightQuestion().error : "";
       els.copyFreightQuestionBtn.disabled = Boolean(error || cementFreightError);
       els.copyOrderBestBtn.disabled = Boolean(error) || els.copyOrderBestBtn.dataset.pendingWeight === "1";
+      if (els.copyFreightQuestionBtn.dataset?.incomplete === "1") els.copyFreightQuestionBtn.disabled = true;
+      if (els.copyOrderBestBtn.dataset.unquoted === "1") els.copyOrderBestBtn.disabled = true;
       if (!error) {
         if (invalidMonthSeq) {
           const message = els.warehouseMonthLabel.textContent + "请填大于 0 的整数，或留空。";
@@ -6783,6 +6786,11 @@
       ].join("\n");
       const ningboFreightQuestion = isNingboWarehouseActive() ? ningboFreightQuestionText(ningboPackaging) : "";
       const cementFreight = isCementWarehouse() ? cementFreightQuestion() : null;
+      const freightReady = !!rawAddress && (isNingboWarehouseActive()
+        ? built.qty > 0 && ningboPackagingRows().every(row => !row.hasInput || (row.productName && row.specText && row.quantityValid))
+        : cementFreight ? !cementFreight.error : !!(built.weightLine || built.packageLine) && !built.weightDataPending);
+      els.copyFreightQuestionBtn.dataset.incomplete = freightReady ? "" : "1";
+      els.copyOrderBestBtn.dataset.unquoted = bestQuote?.quoted ? "" : "1";
       const showFreightQuestion = warehouse === "浙江仓" || isNingboWarehouseActive() || isCementWarehouse();
       els.freightQuestionWrap.classList.toggle("hidden", !showFreightQuestion);
       els.cementFreightHint.classList.toggle("hidden", !isCementWarehouse());
