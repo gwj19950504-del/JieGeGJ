@@ -33,6 +33,7 @@
       datasets: Array.from(document.querySelectorAll('main *')).filter(node => !section.contains(node)).map(node => ({node, data:{...node.dataset}, className:node.getAttribute('class'), hidden:node.hidden})),
       hints: Array.from(document.querySelectorAll('.ningbo-hint, .catalog-product-note, .catalog-spec-label, #formNotice')).map(node=>({node,text:node.textContent})),
       manual:manualResultMode, result:els.result.innerHTML, scope:activeOrderScope, drafts:new Map(orderScopes), leifanReturnDraft,
+      importedReview,
       focus:document.activeElement, scrollX:window.scrollX, scrollY:window.scrollY
     };
   }
@@ -47,6 +48,7 @@
     });
     snapshot.datasets.forEach(({node,data}) => { Object.keys(node.dataset).forEach(key => delete node.dataset[key]); Object.assign(node.dataset,data); });
     activeOrderScope = snapshot.scope;
+    importedReview = snapshot.importedReview;
     orderScopes.clear();
     snapshot.drafts.forEach((draft,key) => orderScopes.set(key,draft));
     leifanReturnDraft = snapshot.leifanReturnDraft;
@@ -238,6 +240,8 @@
   }
   function clear() {
     if(applying)return;
+    importedReview=null;
+    document.getElementById('orderChanges').hidden=true;
     clearTimeout(timer);timer=null;undo=null;appliedText=null;text.value='';
     undoButton.disabled=true;confirmBox.hidden=true;accepted.checked=false;categoryWrap.hidden=true;categoryChoice.value='';
     preview.textContent='输入完整开单后自动还原；可撤销恢复回填前的表单和正文。原文仅在本页处理，不上传、不保存。';
@@ -255,6 +259,7 @@
     const snapshot=capture();
     applying=true;
     try {
+      importedReview=null;
       const incomplete=fill(result.state,plan);
       const actualMaterial=Number(els.materialPreview.textContent);
       const expectedMaterial=result.state.products.reduce((sum,item)=>sum+item.lineAmount,0);
@@ -269,6 +274,12 @@
         return;
       }
       undo=snapshot;appliedText=source;undoButton.disabled=false;
+      importedReview={
+        scope:orderScopeKey(), quantities:orderQuantities(currentCategory()),
+        material:expectedMaterial, crate:Number(result.state.fees.crateFee || 0),
+        freight:Number(result.state.freightAmount || 0), total:result.state.total,
+        pay:currentFreightPay(), logistics:currentLogistics(), kept:{}
+      };
       const notices=[...(result.notices||[]),...plan.notices,...(incomplete?[incomplete]:[])];
       preview.textContent=`已还原 ${result.state.warehouse} · ${result.state.products.length} 个产品。\n旧单号 ${result.state.sourceOrderNo} 仅供核对；新单号沿用当前日期及上方编号。\n${result.state.total===null?'原文缺少合计，已留空，请补充后再开单。':`保留原合计 ${money(result.state.total)} 元。`}已保留明确识别的单价与费用；缺项不猜填，税金不倒推税率。`+(notices.length?'\n待核对/未回填信息：\n'+[...new Set(notices)].join('\n'):'')+(differences.length?'\n'+(partial?'待核对差异：':'已确认差异：')+'\n'+differences.join('\n'):'');
       text.focus({preventScroll:true});window.scrollTo(snapshot.scrollX,snapshot.scrollY);

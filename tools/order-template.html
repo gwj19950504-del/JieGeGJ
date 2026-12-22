@@ -2458,6 +2458,10 @@
     #orderFixField { margin-top: 10px; max-width: 100%; }
     #orderFixField[hidden], #orderReview[hidden], #orderChanges[hidden] { display: none !important; }
     #kdPreview.negative { color: #b43b10 !important; }
+    #orderFeeChoices[hidden] { display: none !important; }
+    #orderFeeChoices { display: grid; grid-template-columns: minmax(0,1fr); gap: 8px; margin-top: 8px; }
+    #orderFeeChoices .fee-choice { display:flex; flex-wrap:wrap; gap:8px; }
+    #orderFeeChoices button { min-width:0; flex:1 1 145px; }
 </style>
   <link rel="stylesheet" href="apple-ui.css?v=20261027-2">
 </head>
@@ -3179,6 +3183,10 @@
           </div>
           <div id="result" class="result-box" contenteditable="true" spellcheck="false"></div>
           <div id="orderReview" role="status" hidden></div>
+          <div id="orderChanges" hidden>
+            <div id="orderChangesText" role="status"></div>
+            <div id="orderFeeChoices" class="actions"></div>
+          </div>
           <button type="button" class="secondary" id="orderFixField" hidden></button>
           <div class="actions result-actions">
             <button type="button" id="copyBtn">复制整段开单信息</button>
@@ -3515,6 +3523,7 @@
     els.concrete168PackagingHint.textContent = productData.concrete168PackagingNote;
 
     let manualResultMode = false;
+    let importedReview = null;
     let renderingResult = false;
     let leifanReturnDraft = null;
 
@@ -6677,6 +6686,84 @@
       };
     }
 
+    function orderQuantities(category) {
+      const rows = category === "songnuo" ? concreteRows() : category === "cement" ? cementRows()
+        : category === "custom" ? [{ qty: els.customQty }] : category === "other" ? otherRows() : liujinRows();
+      return rows.map(row => Number((row.qty || row.area).value) || 0);
+    }
+
+    function showOrderChanges({ category, built, crateFee, crateName, ningboPackaging, bestQuote }) {
+      const panel = document.getElementById("orderChanges");
+      const choices = document.getElementById("orderFeeChoices");
+      panel.hidden = true;
+      choices.replaceChildren();
+      const old = importedReview;
+      if (!old || old.scope !== orderScopeKey() || manualResultMode) return;
+      const quantities = orderQuantities(category);
+      const lines = [];
+      const unit = category === "songnuo" || (category === "custom" && currentCustomPriceMode() === "sqm") ? "平" : "片";
+      for (let i = 0; i < Math.max(quantities.length, old.quantities.length); i++) {
+        const was = old.quantities[i] || 0, now = quantities[i] || 0;
+        if (was !== now) lines.push(`产品 ${i + 1}：${was} → ${now} ${unit}`);
+      }
+      if (!lines.length) return;
+      const delta = (was, now) => {
+        const change = Number(money(now - was));
+        return change ? `，${change > 0 ? "增加" : "减少"} ${money(Math.abs(change))} 元` : "，金额不变";
+      };
+      const compare = (name, was, now) => {
+        if (money(was) !== money(now)) lines.push(`${name}：${money(was)} → ${money(now)} 元${delta(was, now)}`);
+      };
+      compare("材料费", old.material, built.materialAmount);
+      const field = els.crateFee;
+      const freight = numberValue(els.freightAmount);
+      compare("包装费", old.crate, crateFee);
+      compare("运费", old.freight, freight);
+      const offer = (label, input, current, proposed, title) => {
+        if (!Number.isFinite(proposed)) return;
+        const key = JSON.stringify([quantities, label, proposed, title]);
+        if (old.kept[label] === key) {
+          lines.push(`已保留原${label} ${money(current)} 元。`);
+          return;
+        }
+        lines.push(`${title}${delta(current, proposed)}`);
+        const group = document.createElement("div");
+        group.className = "fee-choice";
+        const add = (text, fn, secondary) => {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.textContent = text;
+          button.className = secondary ? "secondary" : "";
+          button.onclick = fn;
+          group.append(button);
+        };
+        add("保留原" + label, () => { old.kept[label] = key; calculate(); }, true);
+        add("按新数量算" + label, () => {
+          input.value = "";
+          input.dispatchEvent(new Event("input", { bubbles: true }));
+        });
+        choices.append(group);
+      };
+      if (field.dataset.ningboPackagingImported === "1" && crateFee === old.crate && ningboPackaging
+          && !ningboPackaging.warning && (ningboPackaging.fee !== crateFee || crateName !== ningboPackaging.feeName)) {
+        offer("包装费", field, crateFee, ningboPackaging.fee,
+          `包装建议：${crateName} ${money(crateFee)} → ${ningboPackaging.feeName} ${money(ningboPackaging.fee)} 元`);
+      }
+      if (canAutoFillBestFreight() && currentFreightPay() === old.pay && old.logistics === currentLogistics()
+          && els.freightAmount.dataset.bestFreightFill === "manual" && freight === old.freight
+          && bestQuote?.quoted && bestQuote.totalFee !== freight) {
+        offer("运费", els.freightAmount, freight, bestQuote.totalFee,
+          `百世${old.pay}估算：${money(freight)} → ${money(bestQuote.totalFee)} 元`);
+      }
+      if (old.total !== null && els.totalAmount.value.trim()) {
+        if (numberValue(els.totalAmount) === old.total) lines.push(`合计仍为原单 ${money(old.total)} 元，请核对。`);
+        else compare("合计", old.total, numberValue(els.totalAmount));
+      }
+      choices.hidden = !choices.childElementCount;
+      document.getElementById("orderChangesText").textContent = "旧单改量核对\n" + lines.join("\n");
+      panel.hidden = false;
+    }
+
     function calculate() {
       syncWarehouseMonth();
       const paymentDetails = syncOrderPaymentDetails();
@@ -6880,6 +6967,7 @@
         els.result.textContent = "请至少填写一款产品的片数后再复制开单信息。";
       }
       checkOrderCopy(category, built);
+      showOrderChanges({ category, built, crateFee, crateName, ningboPackaging, bestQuote });
     }
 
     // Only fields the preset takes over belong to its return draft. Receiver, quantity,
@@ -7590,6 +7678,7 @@
     els.result.addEventListener("input", () => {
       if (renderingResult) return;
       manualResultMode = true;
+      document.getElementById("orderChanges").hidden = true;
       els.formNotice.textContent = "右侧结果已进入手动编辑模式。复制会使用你编辑后的文字。";
       els.formNotice.className = "notice";
       applyOrderValidation();
@@ -7604,7 +7693,7 @@
     els.fillNingboBtn.addEventListener("click", fillNingboDemo);
     els.fillSongnuoBtn.addEventListener("click", fillSongnuoDemo);
   </script>
-  <script src="order-import.js?v=20261222-1"></script>
-  <script src="order-import-app.js?v=20261222-1"></script>
+  <script src="order-import.js?v=20261222-2"></script>
+  <script src="order-import-app.js?v=20261222-2"></script>
 </body>
 </html>
