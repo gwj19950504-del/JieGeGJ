@@ -25,6 +25,19 @@
 .restore-sources{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-width:100%}
 #restoreClose,#restoreApply{flex-shrink:0;white-space:nowrap}
 #restoreDrop button{padding-inline:10px}
+/* 小高度也让选图、粘贴和确认留在视口内；原图、核对信息仍在正文内滚动。 */
+@media screen and (max-height:460px) and (orientation:landscape){
+  #restoreDialog{max-height:calc(100dvh - 8px);margin:auto}
+  #restoreDialog .restore-head,#restoreDialog .restore-actions{padding:4px 12px}
+  #restoreDialog .restore-head h2{font-size:18px}
+  #restoreDialog .restore-head p{display:none}
+  #restoreDialog .restore-body{padding:6px 12px;overscroll-behavior:contain}
+  #restoreDialog #restoreDrop{padding:5px;gap:4px}
+  #restoreDialog .restore-sources{grid-row:1}
+  #restoreDialog #restoreDrop strong{font-size:14px}
+  #restoreDialog button{min-height:44px;padding-block:5px}
+  #restoreDialog #restoreStatus,#restoreDialog details{margin:5px 0}
+}
 #restoreStatus{color:#51545b;margin:12px 0 0}#restoreStatus[data-error=true],#restoreWarnings{color:#884300}
 #restoreReview{margin-top:12px;padding:14px;background:#f6f7f9;border-radius:10px}#restoreReview h3{font-size:17px}#restoreReview p,#restoreReview ul{margin:6px 0}#restoreReview ul{padding-left:19px}
 #restoreAckWrap{display:block;margin-top:10px}#restoreAck{accent-color:#0066cc}#restoreOpen:focus-visible{outline:3px solid #75abeb}
