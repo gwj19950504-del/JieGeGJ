@@ -283,7 +283,8 @@
     }
     function validForExport(){
         const err=rangeIssue(calc()) || issue();
-        if(!err)return true;
+        if(!err)return !activeProducts().some(p=>Number(p.price)===0)
+            || window.confirm('有产品的优惠价为 0 元，确认按零元报价吗？');
         if(zoom){zoom=false;previewState();}
         notify(err[0]);const node=typeof err[1]==='string'?document.querySelector(err[1]):err[1]; node?.focus();return false;
     }

@@ -2444,6 +2444,20 @@
       color: #334155 !important;
     }
 
+    #orderReview, #orderChanges {
+      margin: 12px 0;
+      padding: 12px 14px;
+      line-height: 1.6;
+      font-size: 14px;
+      overflow-wrap: anywhere;
+      white-space: pre-line;
+      border-radius: 10px;
+      background: #fff5e6;
+      color: #994406 !important;
+    }
+    #orderFixField { margin-top: 10px; max-width: 100%; }
+    #orderFixField[hidden], #orderReview[hidden], #orderChanges[hidden] { display: none !important; }
+    #kdPreview.negative { color: #b43b10 !important; }
 </style>
   <link rel="stylesheet" href="apple-ui.css?v=20261027-2">
 </head>
@@ -3164,6 +3178,7 @@
             <div class="metric"><b>重量/包装</b><strong id="weightPreview">-</strong></div>
           </div>
           <div id="result" class="result-box" contenteditable="true" spellcheck="false"></div>
+          <div id="orderReview" role="status" hidden></div>
           <button type="button" class="secondary" id="orderFixField" hidden></button>
           <div class="actions result-actions">
             <button type="button" id="copyBtn">复制整段开单信息</button>
@@ -6616,10 +6631,15 @@
         if (!(Number(row.qty.value) > 0)) return missing(row.qty, row.byArea ? "面积" : "数量");
         if (!row.unitPrice.value.trim()) return missing(row.unitPrice, "单价");
       }
+      if (!els.totalAmount.value.trim()) return { field: els.totalAmount, message: "合计未填写，请填写实际合计；零元单请明确填 0。" };
       return null;
     }
 
     function checkOrderCopy(category, built) {
+      const review = document.getElementById("orderReview");
+      review.hidden = true;
+      review.textContent = "";
+      els.kdPreview.classList.remove("negative");
       const jump = document.getElementById("orderFixField");
       jump.hidden = true;
       jump.onclick = null;
@@ -6629,7 +6649,21 @@
       }
       const rows = orderCheckRows(category);
       const issue = orderMissingField(category, rows);
-      if (!issue) return;
+      if (!issue) {
+        if (els.copyBtn.disabled) return;
+        const warnings = [];
+        const free = rows.filter(row => Number(row.unitPrice.value) === 0).map(row => row.index);
+        if (free.length) warnings.push("产品 " + free.join("、") + " 单价为 0 元");
+        else if (built.materialAmount === 0 && category !== "custom") warnings.push("材料费为 0 元");
+        if (Number(els.totalAmount.value) === 0) warnings.push("合计为 0 元");
+        if (Number(els.kdPreview.textContent) < 0) {
+          els.kdPreview.classList.add("negative");
+          warnings.push("KD 为负数（" + els.kdPreview.textContent + " 元）");
+        }
+        review.hidden = !warnings.length;
+        review.textContent = warnings.length ? warnings.join("；") + "。请核对金额。" : "";
+        return;
+      }
       if (!els.copyBtn.disabled) {
         els.result.textContent = issue.message;
         els.kdPreview.textContent = "-";
@@ -7492,6 +7526,8 @@
     els.copyBtn.addEventListener("click", async () => {
       calculate();
       if (els.copyBtn.disabled) return;
+      const review = document.getElementById("orderReview");
+      if (!review.hidden && !window.confirm(review.textContent + "\n确认按当前金额复制吗？")) return;
       activeMonthDraft.rolledOver = false;
       const copyText = cleanLegacyOrderResult();
       try {
