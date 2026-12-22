@@ -244,7 +244,7 @@
     document.getElementById('orderChanges').hidden=true;
     clearTimeout(timer);timer=null;undo=null;appliedText=null;text.value='';
     undoButton.disabled=true;confirmBox.hidden=true;accepted.checked=false;categoryWrap.hidden=true;categoryChoice.value='';
-    preview.textContent='输入完整开单后自动还原；可撤销恢复回填前的表单和正文。原文仅在本页处理，不上传、不保存。';
+    preview.textContent='输入完整开单后自动还原；可撤销恢复回填前的表单和正文。粘贴的原文仅在本页处理，不上传。';
   }
   function run(allowDifference=false) {
     clearTimeout(timer);timer=null;
@@ -310,5 +310,13 @@
     clearTimeout(timer);timer=null;
     preview.textContent='检测到你正在修改开单，已停止待执行的自动回填；需要还原请点击“重新识别”。';
   },true);
-  window.OrderImportApp={clear};
+  function loadSaved(source, category) {
+    text.value=source;
+    categoryChoice.value=category;
+    appliedText=null;
+    accepted.checked=false;
+    run();
+    preview.scrollIntoView({block:'center'});
+  }
+  window.OrderImportApp={clear,loadSaved};
 })();

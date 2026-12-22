@@ -2462,6 +2462,13 @@
     #orderFeeChoices { display: grid; grid-template-columns: minmax(0,1fr); gap: 8px; margin-top: 8px; }
     #orderFeeChoices .fee-choice { display:flex; flex-wrap:wrap; gap:8px; }
     #orderFeeChoices button { min-width:0; flex:1 1 145px; }
+    #orderHistory { margin-top:18px; border-top:1px solid #e5e5ea; padding-top:8px; }
+    #orderHistory summary { cursor:pointer; overflow-wrap:anywhere; padding:12px 0; color:#0059a8; font-weight:650; }
+    #orderHistoryResults details { border-top:1px solid #e5e5ea; font-size:14px; line-height:1.65; }
+    #orderHistoryResults details > div { white-space:pre-wrap; overflow-wrap:anywhere; }
+    #orderHistory .history-actions { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0; align-items:center; }
+    #orderHistory .history-actions > * { min-width:0; flex:1 1 150px; }
+    #orderHistoryProblem { color:#994406; }
 </style>
   <link rel="stylesheet" href="apple-ui.css?v=20261027-2">
 </head>
@@ -3271,7 +3278,19 @@
         <label class="checkline"><input id="acceptOrderImportDifference" type="checkbox">已核对金额差异，按识别的单价与费用回填</label>
         <button id="confirmOrderImport" class="secondary" type="button">确认差异并回填</button>
       </div>
-      <div id="orderImportPreview" role="status" aria-live="polite" style="white-space:pre-wrap;overflow-wrap:anywhere;margin-top:12px">输入完整开单后自动还原；可撤销恢复回填前的表单和正文。原文仅在本页处理，不上传、不保存。</div>
+      <div id="orderImportPreview" role="status" aria-live="polite" style="white-space:pre-wrap;overflow-wrap:anywhere;margin-top:12px">输入完整开单后自动还原；可撤销恢复回填前的表单和正文。粘贴的原文仅在本页处理，不上传。</div>
+      <details id="orderHistory">
+        <summary>最近开单 · 仅本机</summary>
+        <label class="checkline"><input id="saveOrderHistory" type="checkbox" autocomplete="off">记录成功复制的开单</label>
+        <p class="hint">默认关闭。开启后，本浏览器最多保留 40 条完整开单，含收货信息和金额，不上传。共用设备请勿开启。关闭后停止新增，已有记录可单独删除或清空。</p>
+        <label class="field-label" for="orderSearch">查找开单</label>
+        <input id="orderSearch" type="search" autocomplete="off" placeholder="客户、电话、款式或单号">
+        <div class="history-actions"><span class="hint" id="orderHistoryStatus" role="status"></span>
+          <button type="button" id="clearOrderHistory" class="secondary" disabled>清空本机记录</button>
+        </div>
+        <div id="orderHistoryResults"></div>
+      </details>
+      <div id="orderHistoryProblem" role="status" hidden></div>
       </div>
     </section>
   </main>
@@ -7652,8 +7671,11 @@
       if (!review.hidden && !window.confirm(review.textContent + "\n确认按当前金额复制吗？")) return;
       activeMonthDraft.rolledOver = false;
       const copyText = cleanLegacyOrderResult();
+      const remember = window.OrderHistory?.active();
+      const savedCategory = !manualResultMode && currentWarehouseGroup() === "浙江仓" ? currentCategory() : "";
       try {
         await navigator.clipboard.writeText(copyText);
+        if (remember) window.OrderHistory.save(copyText, savedCategory);
         els.copyBtn.textContent = "已复制";
         window.setTimeout(() => { els.copyBtn.textContent = "复制整段开单信息"; }, 1200);
       } catch (error) {
@@ -7729,5 +7751,6 @@
   </script>
   <script src="order-import.js?v=20261222-2"></script>
   <script src="order-import-app.js?v=20261222-2"></script>
+  <script src="order-history.js?v=20261222-2"></script>
 </body>
 </html>
