@@ -5049,8 +5049,8 @@
           quantityText: row.qty.value.trim(),
           quantityValid: row.qty.value.trim() !== "" && row.qty.validity.valid
             && Number.isSafeInteger(quantity) && quantity > 0,
-          hasInput: Boolean(row.productName.value.trim() || row.specText.value.trim()
-            || row.qty.value.trim() || row.sqmPrice.value.trim() || row.unitPrice.value.trim()),
+          // 空片数的备用行不参与包装，正在输入的非法数字仍交给校验。
+          hasInput: row.qty.value.trim() !== "" || row.qty.validity.badInput,
           catalogMatched: Boolean(findNingboProduct(row.productName.value, false)),
           printSelected: Boolean(row.printAddon?.checked)
         };
@@ -5406,7 +5406,7 @@
       const isMeililai = isMeililaiWarehouseActive();
       const isCatalog = isNingbo || isMeililai;
       const manualDetail = isCatalog ? "" : els.otherDetail.value.trim();
-      const products = otherRows().map(readOtherProduct).filter((item) => item.qty > 0 || item.hasInput);
+      const products = otherRows().map(readOtherProduct).filter((item) => item.qty > 0);
       const autoMaterialAmount = products.reduce((sum, item) => sum + item.materialAmount, 0);
       const materialOverride = isCatalog || els.otherMaterialAmount.value.trim() === "" ? null : numberValue(els.otherMaterialAmount);
       const materialAmount = materialOverride === null ? autoMaterialAmount : materialOverride;
@@ -5416,7 +5416,7 @@
 
       return {
         detail: manualDetail || autoDetail || "请填写其它品类货物明细",
-        productNames: manualDetail ? [] : products.filter(item => item.qty > 0).map(item => item.productName),
+        productNames: manualDetail ? [] : products.map(item => item.productName),
         materialAmount,
         extraAmount: customFees.amount,
         extraLines: customFees.lines,
@@ -5885,7 +5885,6 @@
       const specText = row.specText.value.trim() || "请填写规格";
       const qty = Math.max(0, Number.parseInt(row.qty.value || "0", 10) || 0);
       const sqmPrice = numberValue(row.sqmPrice);
-      const hasInput = Boolean(row.productName.value.trim() || row.specText.value.trim() || row.qty.value.trim() || row.sqmPrice.value.trim() || row.unitPrice.value.trim());
       const autoUnitPrice = sqmPrice * areaFromSpecText(specText);
       const hasManualUnitPrice = row.unitPrice.value.trim() !== "";
       const unitPrice = hasManualUnitPrice ? numberValue(row.unitPrice) : autoUnitPrice;
@@ -5895,7 +5894,7 @@
         : (sqmPrice ? `（${money(sqmPrice)}/平）` : "");
       const detail = `${productName}${specText}*${piecePriceDetail(qty, unitPrice, materialAmount)}${priceNote}`;
 
-      return { detail, materialAmount, qty, hasInput, productName, specText };
+      return { detail, materialAmount, qty, productName, specText };
     }
 
     function ningboFreightRows() {
