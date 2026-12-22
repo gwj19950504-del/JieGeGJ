@@ -163,12 +163,18 @@
       }
     }
 
-    // 只接受可用原规格与平方价复算的宁波换算单价。手填片价、小计及费用仍限两位。
-    if (unitPrice === null && warehouse === '宁波仓' && unit === 'piece' && priceBasis === 'area'
+    // 浙江标准板与宁波换算片价须能由规格和原平方价复算；手工金额仍限两位。
+    const standardBoard = warehouse === '浙江仓'
+      && /^(?:1220\*2440\*[68]|1220\*3050\*6|1200\*(?:600|2400)\*6|软质1200\*(?:2440|3000))mm$/i
+        .test(split.spec.replace(/[\s－-]/g, '').replace(/[＊×x]/gi, '*').replace(/^硬质/, '').replace(/毫米$/, 'mm'));
+    if (unitPrice === null && (warehouse === '宁波仓' || standardBoard) && unit === 'piece' && priceBasis === 'area'
         && /^\d+\.\d{3,8}$/.test(match.groups.unitPrice)) {
       const area = specArea(split.spec);
       const precise = Number(match.groups.unitPrice);
-      if (area && Number.isFinite(precise) && Math.abs(precise - area * basisPrice) < 1e-8) unitPrice = precise;
+      if (area && Number.isFinite(precise) && Math.abs(precise - area * basisPrice) < 1e-8
+          && (!standardBoard || (lineAmount !== null && Math.abs(precise * rawQuantity - lineAmount) <= 0.00500001))) {
+        unitPrice = precise;
+      }
     }
     if (unitPrice === null || lineAmount === null) {
       addUnique(errors, `产品${productIndex}单价或小计须为非负金额，最多两位小数。`);

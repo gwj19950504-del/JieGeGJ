@@ -3493,9 +3493,12 @@
       return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(2).replace(/0+$/, "").replace(/\.$/, "");
     }
 
-    function piecePriceDetail(quantity, unitPrice, materialAmount) {
-      // 正文只输出开单明细；显示舍入不反算材料费，也不追加解释。
-      return `${quantity}片*${money(unitPrice)}=${money(materialAmount)}`;
+    function piecePriceDetail(quantity, unitPrice, materialAmount, derivedPrice = false) {
+      // 浙江板材按实际面积核算。仅在两位片价乘回去有差时展开换算精度。
+      const price = money(unitPrice);
+      const amount = money(materialAmount);
+      const expand = derivedPrice && money(Number(price) * quantity) !== amount;
+      return `${quantity}片*${expand ? Number(unitPrice.toFixed(8)) : price}=${amount}`;
     }
 
     function normalizeLegacyPiecePriceNotes(text) {
@@ -5214,7 +5217,7 @@
       const areaPerPiece = usesManualSpec(warehouse) ? areaFromSpecText(specText) : spec.width * spec.length;
       const unitPrice = sqmPrice * areaPerPiece;
       const materialAmount = unitPrice * qty;
-      const detail = `${productName}${specText}*${piecePriceDetail(qty, unitPrice, materialAmount)}（${money(sqmPrice)}/平）`;
+      const detail = `${productName}${specText}*${piecePriceDetail(qty, unitPrice, materialAmount, warehouse === "浙江仓")}（${money(sqmPrice)}/平）`;
 
       return { detail, materialAmount, qty, spec, area: areaPerPiece * qty, productName };
     }
