@@ -73,7 +73,12 @@
     return { raw: match[match.length - 1], match };
   }
 
-  function findSpec(nameAndSpec) {
+  function findSpec(nameAndSpec, warehouse) {
+    // 旧单中雕刻编号与板宽之间没有分隔符，例如 ZW-011220*2440*8mm。
+    // 只拆已知编号格式与整套标准尺寸，不能把普通名称末尾的数字一并切走。
+    const engraving = warehouse === '浙江仓' && nameAndSpec.match(
+      /^(.*(?:ZW|LB|YL|SZ|CY)[-－]?\d{2})(1220\s*[＊*×x]\s*2440\s*[＊*×x]\s*[68]\s*(?:mm|毫米)?)$/i);
+    if (engraving) return { name: engraving[1].trim(), spec: engraving[2], hasLooseDimension: false };
     // Only extract a dimension anchored at the end of the name/spec prefix. This protects
     // product-name digits such as "3D" and never drops unknown text after the dimensions.
     // Keep adjacent 硬质-/软质- and a trailing parenthetical spec note in the specification.
@@ -131,7 +136,7 @@
     let unitPrice = parseMoney(match.groups.unitPrice);
     const lineAmount = parseMoney(match.groups.lineAmount);
 
-    const split = findSpec(match.groups.nameSpec.trim());
+    const split = findSpec(match.groups.nameSpec.trim(), warehouse);
     if (!split.name) addUnique(errors, `产品${productIndex}名称为空。`);
     if (split.hasLooseDimension) {
       addUnique(errors, `产品${productIndex}规格尺寸后有无法识别的文本，请核对完整规格。`);

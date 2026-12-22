@@ -79,6 +79,14 @@
       if(!category)throw new Error('已识别浙江仓旧单。正文没有记录品类，请先在下方选择原单品类，再自动还原。');
       const list = category==='sandstone' ? sandstoneSpecs : specs;
       specKeys=state.products.map(item => {
+        const carving = category==='liujin' && productData.findEngraving(item.name);
+        if (carving) {
+          const match = [...specs, productData.engravingSpec].find(spec => spec.value === carving.specKey);
+          if (!match || /软质/.test(item.spec) || normalizedSpec(match.label)!==normalizedSpec(item.spec)) {
+            throw new Error(item.name+' 与旧单雕刻规格不一致，请先核对名称与厚度。');
+          }
+          return match.value;
+        }
         const matches=list.filter(spec => {
           if(normalizedSpec(spec.label)===normalizedSpec(item.spec))return true;
           return /软质/.test(item.spec) && spec.material==='soft' && normalizedSpec(spec.label).split('*').slice(0,2).join('*')===normalizedSpec(item.spec);
@@ -152,9 +160,17 @@
       liujinRows().forEach((row,index)=>{
         const item=state.products[index];
         setValue(row.productName,item.name);
+        const carving = plan.category==='liujin' && productData.findEngraving(item.name);
+        if (carving && !applyEngravingMatch(row.specSelect,row.sqmPrice,row.productName,carving)) {
+          throw new Error('无法还原雕刻规格：'+item.name);
+        }
         row.specSelect.value=plan.specKeys[index];
         setValue(row.qty,item.quantity);
         manualPrice(row.sqmPrice,item.basisPrice);
+        if (carving) {
+          row.sqmPrice.dataset.liujinManualOverride='1';
+          row.sqmPrice.dataset.engravingManualOverride='1';
+        }
       });
     } else if (plan.category==='cement') {
       setCementProductCount(state.products.length);
