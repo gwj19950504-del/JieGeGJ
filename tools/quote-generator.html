@@ -2700,6 +2700,40 @@
       document.querySelector("#quoteEditStatus").hidden = !manual;
     }
 
+    // 询价可以先于报价；只在自动客户正文上要求价格齐全。
+    function quoteFields() {
+      if (!els.multiMode.checked) return [els];
+      return getProductCards().map(card => ({
+        product: card.querySelector('.multi-product'), spec: card.querySelector('.multi-spec'),
+        quantity: card.querySelector('.multi-quantity'), unitPrice: card.querySelector('.multi-unit-price')
+      }));
+    }
+
+    function quoteMissingField(rows) {
+      for (const [index, row] of rows.entries()) {
+        for (const [key, label] of [['product','产品名称'],['spec','规格'],['quantity','数量'],['unitPrice','优惠价']]) {
+          if (!row[key].value.trim()) return { field: row[key], message: `产品 ${index + 1}：请填写${label}。` };
+        }
+      }
+    }
+
+    function checkQuoteDraft(validation) {
+      const missing = quoteMissingField(quoteFields());
+      if (!missing) return;
+      els.copyBtn.disabled = true;
+      validation.hidden = false;
+      validation.textContent = missing.message;
+      const go = document.createElement('button');
+      go.type = 'button';
+      go.className = 'secondary';
+      go.textContent = '去填写';
+      go.onclick = () => { missing.field.focus(); missing.field.scrollIntoView({ block: 'center' }); };
+      validation.append(' ', go);
+      els.quote.textContent = '';
+      currentQuoteTotal = 0;
+      (els.multiMode.checked ? els.multiCalcLine : els.calcLine).textContent = '请补全产品信息后核算总价。';
+    }
+
     function quoteValidationError() {
       const numberError = window.InputValidation.numberError(document.querySelector('.form'));
       if (numberError) return numberError;
@@ -2732,6 +2766,7 @@
       if (els.multiMode.checked) renderMulti();
       else renderSingle();
       updateQuoteFreight();
+      if (!quoteManuallyEdited) checkQuoteDraft(validation);
     }
 
     function syncQuickSpec() {
@@ -3057,6 +3092,9 @@
     els.copyBtn.addEventListener("click", async () => {
       render();
       if (els.copyBtn.disabled) return;
+      if (!els.quote.innerText.trim()) { els.copyState.textContent = '请先填写报价正文'; return; }
+      if (!quoteManuallyEdited && quoteFields().some(row => Number(row.unitPrice.value) === 0)
+          && !window.confirm('有产品的优惠价为 0 元，确认按零元报价吗？')) return;
       await navigator.clipboard.writeText(els.quote.innerText);
       saveHistorySnapshot();
       els.copyState.textContent = "已复制";
