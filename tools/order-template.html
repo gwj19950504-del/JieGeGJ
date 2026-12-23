@@ -2543,7 +2543,7 @@
                   </div>
                   <div class="compact-order-field">
                     <label class="field-label" for="warehouseMonthSeq" id="warehouseMonthLabel">本仓月序号</label>
-                    <input id="warehouseMonthSeq" type="text" inputmode="numeric" pattern="[0-9]*[1-9][0-9]*" maxlength="57" autocomplete="off" placeholder="选填" title="本仓本月第几单，可手改；重置下一个时加 1，新月份从 1 开始。本浏览器记忆。">
+                    <input id="warehouseMonthSeq" type="text" inputmode="numeric" pattern="[0-9]*[1-9][0-9]*" maxlength="57" autocomplete="off" placeholder="选填" title="只填本月序号，月份自动加在仓名后，如宁波仓12-57。可手改；重置下一个时加 1，新月份从 1 开始。本浏览器记忆。">
                   </div>
                 </div>
                 <div class="compact-order-field">
@@ -3318,6 +3318,7 @@
   <script src="freight-gold-core.js?v=20261030-1"></script>
   <script src="ningbo-freight-core.js?v=20261116-1"></script>
   <script src="ningbo-order-packaging.js?v=20261201-4"></script>
+  <script src="order-import.js?v=20261223-1"></script>
   <script>
     const productData = window.JieGeProductData;
     const specs = productData.liujinSpecs;
@@ -4054,17 +4055,16 @@
       return warehouse === "浙江仓" && (logistics === "货拉拉" || logistics === "自提");
     }
 
-    function orderPrefix() {
-      const now = new Date();
+    function orderPrefix(now) {
       const year = String(now.getFullYear()).slice(-2);
       const month = String(now.getMonth() + 1).padStart(2, "0");
       const day = String(now.getDate()).padStart(2, "0");
       return `${year}${month}${day}`;
     }
 
-    function orderNo() {
+    function orderNo(now) {
       const index = Math.max(0, Number.parseInt(els.orderIndex.value || "0", 10) || 0);
-      return `${orderPrefix()}${String(index).padStart(2, "0")}`;
+      return `${orderPrefix(now)}${String(index).padStart(2, "0")}`;
     }
 
     // The stored value is the current editable order, not the last copied order.
@@ -4076,8 +4076,7 @@
     function numberedWarehouseName(warehouse) {
       return warehouse.endsWith("仓") ? warehouse : warehouse + "仓";
     }
-    function syncWarehouseMonth() {
-      const now = new Date();
+    function syncWarehouseMonth(now = new Date()) {
       const month = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0");
       // Use the actual subwarehouse, but never store a free-text custom warehouse name.
       const warehouse = logisticsWarehouseKey();
@@ -4110,12 +4109,12 @@
       try { localStorage.setItem(monthSeqKey(warehouse), JSON.stringify({month, value})); }
       catch { /* keep working in this page when browser storage is unavailable */ }
     }
-    function orderWarehouseHeading(warehouse) {
+    function orderWarehouseHeading(warehouse, now = new Date()) {
       const field = els.warehouseMonthSeq;
       if (!field.value || !field.validity.valid) return warehouse;
-      // A custom warehouse name can itself end in digits or match a built-in name.
-      if (isCustomWarehouse()) return warehouse + "（第" + field.value + "单）";
-      return numberedWarehouseName(warehouse) + field.value;
+      const custom = isCustomWarehouse();
+      const name = custom ? warehouse : numberedWarehouseName(warehouse);
+      return OrderImportCore.formatWarehouseHeading(name, now.getMonth() + 1, field.value, custom);
     }
     function startNextOrder() {
       syncWarehouseMonth();
@@ -6833,14 +6832,16 @@
     }
 
     function calculate() {
-      syncWarehouseMonth();
+      const now = new Date();
+      syncWarehouseMonth(now);
+      const currentOrderNo = orderNo(now);
       const paymentDetails = syncOrderPaymentDetails();
       syncRemarkPresetAvailability();
       const warehouse = currentWarehouse();
       const category = currentCategory();
       const isCement = category === "cement";
       els.warehouseMonthSeq.setAttribute("aria-invalid", String(!els.warehouseMonthSeq.validity.valid));
-      const warehouseHeading = orderWarehouseHeading(warehouse);
+      const warehouseHeading = orderWarehouseHeading(warehouse, now);
       const isLiujin = category === "liujin";
       const isSandstone = category === "sandstone";
       const isConcrete = category === "songnuo";
@@ -6952,15 +6953,15 @@
       const receiverPart = receiverInfo ? `${xCode}-${receiverInfo}` : xCode;
 
       const lines = [
-        `${orderNo()}-${warehouseHeading}：绿活-张苗苗${greenCount}：${receiverPart}，${deliveryPart}，货物明细：${built.detail}${cratePart}${processingPart}${promotionPart}${extraPart}${taxPart}${paymentDeductionPart}${dbPart}${kdPart}，合计：${money(total)}，付款方式：${els.payment.value.trim() || "未填写"}${paymentDetails.depositPart}${paymentDetails.allocationPart}，备注：${remark || "无"}`
+        `${currentOrderNo}-${warehouseHeading}：绿活-张苗苗${greenCount}：${receiverPart}，${deliveryPart}，货物明细：${built.detail}${cratePart}${processingPart}${promotionPart}${extraPart}${taxPart}${paymentDeductionPart}${dbPart}${kdPart}，合计：${money(total)}，付款方式：${els.payment.value.trim() || "未填写"}${paymentDetails.depositPart}${paymentDetails.allocationPart}，备注：${remark || "无"}`
       ];
       const freightHeader = ningboFreightHeader(freightLine, logistics);
       if (freightHeader) lines.unshift(freightHeader);
       if (orderWeightPart) lines.push(orderWeightPart);
       lines.push("");
 
-      els.todayPill.textContent = `今日单号：${orderNo()}`;
-      els.orderPreview.textContent = orderNo();
+      els.todayPill.textContent = `今日单号：${currentOrderNo}`;
+      els.orderPreview.textContent = currentOrderNo;
       els.materialPreview.textContent = money(built.materialAmount);
       els.kdPreview.textContent = isCustom ? "-" : money(kd);
       els.weightPreview.textContent = weightPart || "-";
@@ -7764,7 +7765,6 @@
     els.fillNingboBtn.addEventListener("click", fillNingboDemo);
     els.fillSongnuoBtn.addEventListener("click", fillSongnuoDemo);
   </script>
-  <script src="order-import.js?v=20261222-2"></script>
   <script src="order-import-app.js?v=20261222-2"></script>
   <script src="order-history.js?v=20261222-2"></script>
 </body>

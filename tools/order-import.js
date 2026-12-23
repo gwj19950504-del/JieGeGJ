@@ -5,6 +5,34 @@
   const MONEY = /^(?:\d+(?:\.\d{1,2})?|\.\d{1,2})$/;
   const MONEY_WARN_TOLERANCE = (quantity) => quantity * 0.005 + 0.02;
 
+  // Only these printed names map back to built-in warehouse controls.
+  const numberedWarehouses = new Map([
+    ['浙江仓', '浙江仓'], ['宁波仓', '宁波仓'], ['美利来仓', '美利来'],
+    ['松诺仓', '松诺'], ['168仓', '168'], ['苏州仓', '苏州仓'],
+    ['华中仓', '华中仓'], ['淮海仓', '淮海仓'], ['昌盛仓', '昌盛仓']
+  ]);
+
+  function formatWarehouseHeading(name, month, sequence, custom) {
+    // Keep a boundary for a numeric name or a custom namesake of a fixed warehouse.
+    const separator = custom && (/\d$/.test(name) || numberedWarehouses.has(name)) ? ' ' : '';
+    return name + separator + month + '-' + sequence;
+  }
+
+  function readWarehouseHeading(heading) {
+    // Only parse the warehouse field, never a replenishment reference in the remarks.
+    const dated = /^(.*\D)(0?[1-9]|1[0-2])-(\d*[1-9]\d*)$/.exec(heading);
+    const oldCustom = /^(.+)（第(\d*[1-9]\d*)单）$/.exec(heading);
+    const oldFixed = /^(.+仓)(\d*[1-9]\d*)$/.exec(heading);
+    if (!dated && !oldCustom && !(oldFixed && numberedWarehouses.has(oldFixed[1]))) return null;
+    const name = (dated || oldCustom || oldFixed)[1];
+    const custom = Boolean(oldCustom) || !numberedWarehouses.has(name);
+    return {
+      name: name.trimEnd(),
+      warehouse: custom ? name.trimEnd() : numberedWarehouses.get(name),
+      custom, month: dated ? Number(dated[2]) : null, sequence: dated ? dated[3] : (oldCustom || oldFixed)[2]
+    };
+  }
+
   function createState() {
     return {
       sourceOrderNo: '',
@@ -464,14 +492,12 @@
     }
     state.sourceOrderNo = header[1];
     state.warehouse = header[2].trim();
-    // The monthly sequence is part of the old order number, not a warehouse name or a new default.
-    const custom = /^(.+)（第(\d*[1-9]\d*)单）$/.exec(state.warehouse);
-    const monthly = custom || /^(浙江仓|宁波仓|美利来仓|松诺仓|168仓|苏州仓|华中仓|淮海仓|昌盛仓)(\d*[1-9]\d*)$/.exec(state.warehouse);
+    const monthly = readWarehouseHeading(state.warehouse);
     if (monthly) {
-      const aliases = { '美利来仓': '美利来', '松诺仓': '松诺', '168仓': '168' };
-      state.warehouse = custom ? monthly[1] : aliases[monthly[1]] || monthly[1];
-      if (custom) state.customWarehouse = true;
-      addUnique(notices, '原单' + monthly[1] + '月序号为 ' + monthly[2] + '，仅供核对；新单使用上方当前月序号，可手动修改。');
+      state.warehouse = monthly.warehouse;
+      if (monthly.custom) state.customWarehouse = true;
+      const label = monthly.name + (monthly.month ? ' ' + monthly.month : '') + '月序号';
+      addUnique(notices, '原单' + label + '为 ' + monthly.sequence + '，仅供核对；新单使用上方当前月序号，可手动修改。');
     }
     if (state.warehouse.length > 60) addUnique(errors, '仓库名称过长，请核对原单。');
     state.greenCount = header[3] || '0';
@@ -655,7 +681,7 @@
     return result();
   }
 
-  const api = { parse };
+  const api = { parse, formatWarehouseHeading };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.OrderImportCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);
