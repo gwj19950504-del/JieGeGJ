@@ -1262,7 +1262,7 @@
             </div>
             <div class="field">
               <label for="useTime">使用时间</label>
-              <input id="useTime" name="useTime" placeholder="6月底">
+              <input id="useTime" name="useTime" placeholder="即将采购">
             </div>
           </div>
         </section>
@@ -1882,7 +1882,7 @@
         line("项目身份", identitiesResult.selected.join("；")),
         line("使用产品", trimValue("#product")),
         line("使用面积", selectedArea()),
-        line("使用时间", trimValue("#useTime")),
+        line("使用时间", trimValue("#useTime") || $("#useTime").placeholder),
         line("项目情况", selectedSituation())
       ];
 
