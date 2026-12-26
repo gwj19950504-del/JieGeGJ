@@ -2544,7 +2544,7 @@
                 <div class="order-numbers">
                   <div class="compact-order-field">
                     <label class="field-label" for="orderIndex">当日第几单</label>
-                    <input id="orderIndex" type="number" min="1" step="1" inputmode="numeric" placeholder="4">
+                    <input id="orderIndex" type="number" min="1" max="99999999" step="1" inputmode="numeric" placeholder="4">
                   </div>
                   <div class="compact-order-field">
                     <label class="field-label" for="warehouseMonthSeq" id="warehouseMonthLabel">本仓月序号</label>
@@ -3316,7 +3316,7 @@
 
   <datalist id="ningboProductList"></datalist>
 
-  <script src="input-validation.js?v=20260919-1"></script>
+  <script src="input-validation.js?v=20261226-1"></script>
   <script src="product-data.js?v=20261222-2"></script>
   <script src="zhejiang-order-aliases.js?v=20261110-1"></script>
   <script src="best-rates.js?v=20261008-1"></script>
@@ -4126,6 +4126,12 @@
       const field = els.warehouseMonthSeq;
       const seq = field.value;
       if (!field.validity.valid) { calculate(); field.focus(); field.reportValidity(); return; }
+      const daily = els.orderIndex;
+      if (daily && !daily.validity.valid) { calculate(); daily.focus(); daily.reportValidity(); return; }
+      if (daily && Number(daily.value) >= Number(daily.max)) {
+        daily.focus(); els.formNotice.className = "notice error";
+        els.formNotice.textContent = "当日序号已达长度上限，请手动调整后再重置。"; return;
+      }
       if (!activeMonthDraft.rolledOver && seq) {
         const next = String(BigInt(seq) + 1n).padStart(seq.length, "0");
         if (next.length > field.maxLength) {
@@ -6603,7 +6609,7 @@
     }
 
     function applyOrderValidation() {
-      const error = orderValidationError();
+      const error = orderValidationError() || orderRangeError;
       const invalidMonthSeq = !els.warehouseMonthSeq.validity.valid;
       els.copyBtn.disabled = Boolean(error) || invalidMonthSeq;
       const cementFreightError = isCementWarehouse() ? cementFreightQuestion().error : "";
@@ -6630,6 +6636,7 @@
       if (!manualResultMode) els.result.textContent = error;
     }
 
+    let orderRangeError = "";
     function needsProductQuantity(category, built) {
       return (category === "liujin" || category === "sandstone" || category === "other")
         && !built.hasManualDetail && !(built.qty > 0);
@@ -6922,6 +6929,9 @@
       const zhejiangAccessories = zhejiangAccessoryFees(warehouse);
       const extraAmount = (built.extraAmount || 0) + repairAgent.amount + zhejiangAccessories.amount;
       const kd = total - dbDeduction - built.materialAmount - extraAmount - processingFee - promotionFee - crateFee - freightAmount - taxAmount - paymentDeduction;
+      orderRangeError = window.InputValidation.calculationError([
+        built.materialAmount, extraAmount, built.qty ?? 0, built.totalWeight ?? 0, kd
+      ]);
       const rawName = els.receiverName.value.trim();
       const rawPhone = els.receiverPhone.value.trim();
       const greenCount = currentGreenCount();

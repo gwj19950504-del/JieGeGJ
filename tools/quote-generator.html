@@ -1893,7 +1893,7 @@
     </section>
   </main>
 
-  <script src="input-validation.js?v=20260919-1"></script>
+  <script src="input-validation.js?v=20261226-1"></script>
   <script src="product-data.js?v=20261222-2"></script>
   <script src="zhejiang-order-aliases.js?v=20261110-1"></script>
   <script src="best-rates.js?v=20261008-1"></script>
@@ -2604,6 +2604,8 @@
       const baseTotal = materialFee + boxFee + freightFee;
       const extraFees = readExtraFees(baseTotal, includeTax);
       const total = baseTotal + extraFees.processingFee + extraFees.accessoryFee + extraFees.taxFee;
+      const rangeError = window.InputValidation.calculationError([rawMaterial, total]);
+      if (rangeError) return rangeError;
       currentQuoteTotal = total;
       const item = { quantity, originalPrice, unitPrice, pricingMode, materialFee, widthText: specSize ? meterText(specSize.width) : "?", heightText: specSize ? meterText(specSize.height) : "?" };
       const lines = [`产品：${product || ""}`, `数量：${quantity || ""}张`, `规格：${formatSpecForQuote(spec)}`];
@@ -2633,6 +2635,8 @@
       const baseTotal = materialTotal + boxTotal + freightTotal;
       const extraFees = readExtraFees(baseTotal, includeTax);
       const total = baseTotal + extraFees.processingFee + extraFees.accessoryFee + extraFees.taxFee;
+      const rangeError = window.InputValidation.calculationError([total, ...products.map(item => item.rawMaterial)]);
+      if (rangeError) return rangeError;
       currentQuoteTotal = total;
       const lines = [sameWarehouse ? "【以下是同一个仓库发货】" : "【以下是不同仓库发货】", ""];
       products.forEach((item, index) => {
@@ -2754,7 +2758,8 @@
       if (els.copyState) els.copyState.textContent = "";
       updateModeUi();
       syncLalamoveFees();
-      const error = quoteValidationError();
+      let error = quoteValidationError();
+      if (!error) error = (els.multiMode.checked ? renderMulti() : renderSingle()) || '';
       const validation = document.querySelector('#quoteValidation');
       validation.hidden = !error;
       validation.textContent = error;
@@ -2769,8 +2774,6 @@
         setQuoteFreightEmpty(error, error);
         return;
       }
-      if (els.multiMode.checked) renderMulti();
-      else renderSingle();
       updateQuoteFreight();
       if (!quoteManuallyEdited) checkQuoteDraft(validation);
     }
