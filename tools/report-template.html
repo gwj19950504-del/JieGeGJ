@@ -1940,14 +1940,18 @@
 
       try {
         await navigator.clipboard.writeText(output.value);
-        statusText.textContent = "已复制到剪贴板。";
-        statusText.classList.remove("warn");
       } catch (error) {
+        output.focus();
         output.select();
-        document.execCommand("copy");
-        statusText.textContent = "已选中并尝试复制。";
-        statusText.classList.remove("warn");
+        let copied = false;
+        try { copied = document.execCommand("copy"); } catch (_) { /* 手动复制 */ }
+        if (!copied) {
+          setReportFeedback("未能自动复制，已选中报备文字，请手动复制。", true, atTop);
+          output.scrollIntoView({ block: "center" });
+          return;
+        }
       }
+      setReportFeedback("已复制到剪贴板。", false, atTop);
     }
 
     buildIdentityCards();
