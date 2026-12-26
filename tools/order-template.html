@@ -4068,7 +4068,7 @@
     }
 
     function orderNo(now) {
-      const index = Math.max(0, Number.parseInt(els.orderIndex.value || "0", 10) || 0);
+      const index = Math.max(0, Number(els.orderIndex.value || "0") || 0);
       return `${orderPrefix(now)}${String(index).padStart(2, "0")}`;
     }
 
@@ -5289,7 +5289,7 @@
         ? (row.specText.value.trim() || "请填写规格")
         : spec.label;
       const specText = category === "sandstone" ? String(rawSpecText || "").trim().replace(/×/g, "*") : liujinSpecForDetail(rawSpecText);
-      const qty = Math.max(0, Number.parseInt(row.qty.value || "0", 10) || 0);
+      const qty = Math.max(0, Number(row.qty.value || "0") || 0);
       const sqmPrice = numberValue(row.sqmPrice);
       const areaPerPiece = usesManualSpec(warehouse) ? areaFromSpecText(specText) : spec.width * spec.length;
       const unitPrice = sqmPrice * areaPerPiece;
@@ -5334,7 +5334,7 @@
     function repairAgentFees(warehouse = currentWarehouse()) {
       const enabled = repairAgentEnabled(warehouse);
       const items = repairAgentRows().filter((row) => enabled && row.checked.checked).map((row) => {
-        const qty = Math.max(1, Number.parseInt(row.qty.value || "1", 10) || 1);
+        const qty = Math.max(1, Number(row.qty.value || "1") || 1);
         return { ...row, qtyValue: qty, amount: row.price * qty };
       });
       return {
@@ -5996,7 +5996,7 @@
     function readOtherProduct(row, ningbo = false) {
       const productName = row.productName.value.trim() || "请填写其它品类产品";
       const specText = row.specText.value.trim() || "请填写规格";
-      const qty = Math.max(0, Number.parseInt(row.qty.value || "0", 10) || 0);
+      const qty = Math.max(0, Number(row.qty.value || "0") || 0);
       const sqmPrice = numberValue(row.sqmPrice);
       const autoUnitPrice = sqmPrice * areaFromSpecText(specText);
       const hasManualUnitPrice = row.unitPrice.value.trim() !== "";
@@ -6150,7 +6150,7 @@
     function readCementProduct(row) {
       const productName = row.productName.value.trim() || "请填写水泥板产品";
       const specText = row.specText.value.trim() || "请填写规格";
-      const qty = Math.max(0, Number.parseInt(row.qty.value || "0", 10) || 0);
+      const qty = Math.max(0, Number(row.qty.value || "0") || 0);
       const unitPrice = numberValue(row.unitPrice);
       const hasInput = Boolean(row.productName.value.trim() || row.specText.value.trim() || row.qty.value.trim() || row.unitPrice.value.trim());
       const materialAmount = unitPrice * qty;
@@ -6163,7 +6163,7 @@
       const items = [
         {
           checked: els.cementGlue.checked,
-          qty: Math.max(0, Number.parseInt(els.cementGlueQty.value || "0", 10) || 0),
+          qty: Math.max(0, Number(els.cementGlueQty.value || "0") || 0),
           name: "胶",
           unit: "支",
           price: 15,
@@ -6171,7 +6171,7 @@
         },
         {
           checked: els.cementProtect1kg.checked,
-          qty: Math.max(0, Number.parseInt(els.cementProtect1kgQty.value || "0", 10) || 0),
+          qty: Math.max(0, Number(els.cementProtect1kgQty.value || "0") || 0),
           name: "保护剂1KG",
           unit: "瓶",
           price: 40,
@@ -6179,7 +6179,7 @@
         },
         {
           checked: els.cementProtect5kg.checked,
-          qty: Math.max(0, Number.parseInt(els.cementProtect5kgQty.value || "0", 10) || 0),
+          qty: Math.max(0, Number(els.cementProtect5kgQty.value || "0") || 0),
           name: "保护剂5KG",
           unit: "桶",
           price: 145,
@@ -6210,7 +6210,7 @@
       const items = [
         {
           checked: els.zhejiangGlue.checked,
-          qty: Math.max(0, Number.parseInt(els.zhejiangGlueQty.value || "0", 10) || 0),
+          qty: Math.max(0, Number(els.zhejiangGlueQty.value || "0") || 0),
           name: "胶水",
           unit: "支",
           price: 15,
@@ -6218,7 +6218,7 @@
         },
         {
           checked: els.zhejiangProtect1kg.checked,
-          qty: Math.max(0, Number.parseInt(els.zhejiangProtect1kgQty.value || "0", 10) || 0),
+          qty: Math.max(0, Number(els.zhejiangProtect1kgQty.value || "0") || 0),
           name: "保护剂1KG",
           unit: "瓶",
           price: 40,
@@ -6226,7 +6226,7 @@
         },
         {
           checked: els.zhejiangProtect5kg.checked,
-          qty: Math.max(0, Number.parseInt(els.zhejiangProtect5kgQty.value || "0", 10) || 0),
+          qty: Math.max(0, Number(els.zhejiangProtect5kgQty.value || "0") || 0),
           name: "保护剂5KG",
           unit: "桶",
           price: 145,
@@ -7310,7 +7310,7 @@
       resetRepairAgentOptions();
       resetZhejiangAccessories();
       resetMeililaiFees();
-      const currentIndex = Number.parseInt(els.orderIndex.value || "0", 10) || 0;
+      const currentIndex = Number(els.orderIndex.value || "0") || 0;
       els.orderIndex.value = currentIndex > 0 ? currentIndex + 1 : "";
       setGreenCount("");
       setXCode("X");
