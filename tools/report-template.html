@@ -1873,6 +1873,10 @@
     function reportCopyIssue(text) {
       if (!text.trim()) return "没有可复制的内容。";
       if (/（微信：\s*）/.test(text)) return "项目身份缺少微信，请补全后再复制。";
+      const fields = $$(".situation-field:not([hidden]) input");
+      if (fields.some(field => !field.value.trim()) && text.split("\n").includes(line("项目情况", selectedSituation()))) {
+        return "项目情况的报价还没填全，请补全或切换到自由填写。";
+      }
       return "";
     }
 
