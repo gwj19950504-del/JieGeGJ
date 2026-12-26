@@ -259,6 +259,15 @@
       align-items: end;
     }
 
+    @media (max-width: 560px) {
+      .identity-contact-row { grid-template-columns: minmax(0, 1fr) auto; }
+      .identity-contact-row > .field:first-child { grid-column: 1 / -1; }
+      .identity-contact-row + .identity-contact-row {
+        padding-top: 12px;
+        border-top: 1px solid var(--line);
+      }
+    }
+
     .identity-actions {
       display: flex;
       justify-content: flex-end;
