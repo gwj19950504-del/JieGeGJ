@@ -1972,6 +1972,7 @@
     const ningboProductCatalog = productData.groupedNingboCatalog();
     const ningboProductVariantsCatalog = productData.ningboProductCatalog;
     let currentQuoteTotal = 0;
+    let quoteCopyRevision = 0;
     let singleSpecTouched = false;
     let singleEngravingAutoSpec = "";
 
@@ -2755,6 +2756,9 @@
     }
 
     function render() {
+      quoteCopyRevision++;
+      els.copyQuoteFreightBtn.textContent = "复制运费提问";
+      els.copyQuoteBestBtn.textContent = "复制百世快运报价";
       if (els.copyState) els.copyState.textContent = "";
       updateModeUi();
       syncLalamoveFees();
@@ -3018,8 +3022,7 @@
       addProduct({ product: "", spec: "", quantity: "", originalPrice: "", unitPrice: "", pricingMode: "area", boxFee: 0, freightFee: '' });
       syncQuickSpec();
       render();
-      els.copyState.textContent = "已重置";
-      setTimeout(() => { els.copyState.textContent = ""; }, 1400);
+      showQuoteFeedback(els.copyState, "已重置", "", 1400);
     }
 
     els.product.addEventListener("input", (event) => {
@@ -3098,12 +3101,21 @@
       }
     });
     els.addProduct.addEventListener("click", () => addProduct());
+    function showQuoteFeedback(target, feedback, label, duration = 1200) {
+      const revision = quoteCopyRevision;
+      target.textContent = feedback;
+      setTimeout(() => {
+        if (revision === quoteCopyRevision) target.textContent = label;
+      }, duration);
+    }
+
     async function copyQuoteText(text, target, message) {
+      const revision = quoteCopyRevision;
       try {
         await navigator.clipboard.writeText(text);
-        return true;
+        return revision === quoteCopyRevision;
       } catch {
-        if (target.innerText.trim() !== text.trim()) return false;
+        if (revision !== quoteCopyRevision || target.innerText.trim() !== text.trim()) return false;
         const range = document.createRange();
         range.selectNodeContents(target);
         const selection = window.getSelection();
@@ -3123,8 +3135,7 @@
       if (!await copyQuoteText(text, els.quote, els.copyState) || text !== els.quote.innerText) return;
       try { saveHistorySnapshot(); }
       catch { els.copyState.textContent = "已复制，未能保存本机历史"; return; }
-      els.copyState.textContent = "已复制";
-      setTimeout(() => { els.copyState.textContent = ""; }, 1400);
+      showQuoteFeedback(els.copyState, "已复制", "", 1400);
     });
     els.copyQuoteFreightBtn.addEventListener("click", async () => {
       render();
@@ -3135,23 +3146,21 @@
         return;
       }
       if (!await copyQuoteText(els.quoteFreightBox.textContent, els.quoteFreightBox, els.quoteFreightNotice)) return;
-      els.copyQuoteFreightBtn.textContent = "已复制";
-      setTimeout(() => { els.copyQuoteFreightBtn.textContent = "复制运费提问"; }, 1200);
+      showQuoteFeedback(els.copyQuoteFreightBtn, "已复制", "复制运费提问");
     });
     els.copyQuoteBestBtn.addEventListener("click", async () => {
       render();
       if (els.copyQuoteBestBtn.disabled) return;
       if (!await copyQuoteText(els.quoteBestQuote.textContent, els.quoteBestQuote, els.quoteFreightNotice)) return;
-      els.copyQuoteBestBtn.textContent = "已复制";
-      setTimeout(() => { els.copyQuoteBestBtn.textContent = "复制百世快运报价"; }, 1200);
+      showQuoteFeedback(els.copyQuoteBestBtn, "已复制", "复制百世快运报价");
     });
     els.clearQuoteFreightBtn.addEventListener("click", () => {
       els.quoteFreightAddress.value = "";
-      updateQuoteFreight();
+      render();
       els.quoteFreightAddress.focus();
     });
     els.clearQuoteTopBtn.addEventListener("click", resetQuoteForm);
-    els.quoteFreightAddress.addEventListener("input", updateQuoteFreight);
+    els.quoteFreightAddress.addEventListener("input", render);
     els.historyBtn.addEventListener("click", showHistory);
     els.resetBtn.addEventListener("click", resetQuoteForm);
     els.backToQuote.addEventListener("click", hideHistory);
