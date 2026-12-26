@@ -1733,7 +1733,14 @@
       setBestResult(result);
     }
 
+    let freightRevision = 0;
+    let copyFeedbackTimer;
+    const copyLabels = new Map([els.copyBtn, els.copyBestBtn].map(button => [button, button.textContent]));
+
     function calculate() {
+      freightRevision++;
+      window.clearTimeout(copyFeedbackTimer);
+      copyLabels.forEach((label, button) => { button.textContent = label; });
       const allItems = shipmentItems();
       els.copyBtn.disabled = true;
       els.copyBestBtn.disabled = true;
@@ -1823,43 +1830,30 @@
       els.address.focus();
     });
 
-    els.copyBtn.addEventListener("click", async () => {
+    async function copyFreightText(button, output) {
       calculate();
-      if (els.copyBtn.disabled) return;
+      if (button.disabled) return;
+      const revision = freightRevision;
       try {
-        await navigator.clipboard.writeText(els.result.textContent);
-        els.copyBtn.textContent = "已复制";
-        window.setTimeout(() => {
-          els.copyBtn.textContent = "复制运费咨询模板";
+        await navigator.clipboard.writeText(output.textContent);
+        if (revision !== freightRevision) return;
+        button.textContent = "已复制";
+        copyFeedbackTimer = window.setTimeout(() => {
+          button.textContent = copyLabels.get(button);
         }, 1200);
       } catch (error) {
+        if (revision !== freightRevision) return;
         const range = document.createRange();
-        range.selectNodeContents(els.result);
+        range.selectNodeContents(output);
         const selection = window.getSelection();
         selection.removeAllRanges();
         selection.addRange(range);
-        els.copyBtn.textContent = "已选中，可手动复制";
+        button.textContent = "已选中，可手动复制";
       }
-    });
+    }
 
-    els.copyBestBtn.addEventListener("click", async () => {
-      calculate();
-      if (els.copyBestBtn.disabled) return;
-      try {
-        await navigator.clipboard.writeText(els.bestQuote.textContent);
-        els.copyBestBtn.textContent = "已复制";
-        window.setTimeout(() => {
-          els.copyBestBtn.textContent = "复制百世快运报价";
-        }, 1200);
-      } catch (error) {
-        const range = document.createRange();
-        range.selectNodeContents(els.bestQuote);
-        const selection = window.getSelection();
-        selection.removeAllRanges();
-        selection.addRange(range);
-        els.copyBestBtn.textContent = "已选中，可手动复制";
-      }
-    });
+    els.copyBtn.addEventListener("click", () => copyFreightText(els.copyBtn, els.result));
+    els.copyBestBtn.addEventListener("click", () => copyFreightText(els.copyBestBtn, els.bestQuote));
 
     function preventNumberInputWheelChange() {
       document.addEventListener("wheel", (event) => {
