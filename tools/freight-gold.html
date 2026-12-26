@@ -1635,8 +1635,8 @@
           </div>
           <div class="freight-item-grid">
             <div class="freight-quantity-field">
-              <div class="freight-item-quantity-label">数量</div>
-              <input id="quantity-${item.id}" class="item-quantity" type="number" min="1" step="1" value="${item.quantity}" placeholder="张数" inputmode="numeric">
+              <label for="quantity-${item.id}" class="freight-item-quantity-label">数量</label>
+              <input id="quantity-${item.id}" class="item-quantity" aria-label="明细 ${index + 1} 数量（张）" type="number" min="1" step="1" value="${item.quantity}" placeholder="张数" inputmode="numeric">
             </div>
             <div class="freight-spec-field">
               <div class="freight-item-spec-label">规格</div>

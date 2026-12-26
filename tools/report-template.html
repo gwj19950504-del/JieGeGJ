@@ -1254,7 +1254,7 @@
           </div>
           <div class="grid area-time-grid">
             <div class="field">
-              <label>使用面积</label>
+              <label for="area">使用面积</label>
               <div class="segmented" aria-label="面积格式">
                 <label><input type="radio" name="areaMode" value="standard" checked><span>数字 + 平方左右</span></label>
                 <label><input type="radio" name="areaMode" value="free"><span>自由填写</span></label>
@@ -1346,7 +1346,7 @@
             <button class="btn secondary" id="resetSide" type="button">重置</button>
           </div>
         </div>
-        <textarea id="output" spellcheck="false"></textarea>
+        <textarea id="output" aria-label="生成报备信息" spellcheck="false"></textarea>
       </section>
     </div>
 
@@ -1737,12 +1737,12 @@
             ${contacts.map((contact, index) => `
               <div class="identity-contact-row" data-index="${index}">
                 <div class="field">
-                  <label>${contacts.length > 1 ? `${name}${index + 1}` : name}微信（必填）</label>
-                  <input class="wechat" value="${escapeAttr(contact.wechat)}" placeholder="微信号/昵称">
+                  <label for="report-wechat-${name}-${index}">${contacts.length > 1 ? `${name}${index + 1}` : name}微信（必填）</label>
+                  <input id="report-wechat-${name}-${index}" class="wechat" aria-required="true" value="${escapeAttr(contact.wechat)}" placeholder="微信号/昵称">
                 </div>
                 <div class="field">
-                  <label>旺旺（选填）</label>
-                  <input class="wangwang" value="${escapeAttr(contact.wangwang)}" placeholder="填写后才显示">
+                  <label for="report-wangwang-${name}-${index}">旺旺（选填）</label>
+                  <input id="report-wangwang-${name}-${index}" class="wangwang" aria-label="${name}${index + 1} 旺旺（选填）" value="${escapeAttr(contact.wangwang)}" placeholder="填写后才显示">
                 </div>
                 <button class="mini-btn danger remove-contact" type="button" data-identity="${name}" data-index="${index}" ${contacts.length <= 1 ? "disabled" : ""}>删除</button>
               </div>
