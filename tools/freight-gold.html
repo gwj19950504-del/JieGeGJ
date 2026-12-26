@@ -1738,13 +1738,17 @@
       els.copyBtn.disabled = true;
       els.copyBestBtn.disabled = true;
       const invalidItem = allItems.find((item) => String(item.quantity).trim() !== '' && (!Number.isSafeInteger(Number(item.quantity)) || Number(item.quantity) <= 0));
-      if (invalidItem || [...document.querySelectorAll('.item-quantity')].some((input) => input.validity.badInput)) {
+      const missingIndex = allItems.length > 1 ? allItems.findIndex(item => !String(item.quantity).trim()) : -1;
+      if (missingIndex >= 0 || invalidItem || [...document.querySelectorAll('.item-quantity')].some((input) => input.validity.badInput)) {
+        const message = missingIndex >= 0
+          ? `请填写明细 ${missingIndex + 1} 的数量，或删除该组规格。`
+          : "请输入大于 0 的整数数量";
         els.weightLine.textContent = "-";
         els.packageLine.textContent = "-";
         els.dbLine.textContent = "-";
-        els.result.textContent = `${els.address.value.trim() || "请粘贴地址"}\n\n请输入大于 0 的整数数量`;
-        setBestResult({ quoteText: "请输入大于 0 的整数数量", processText: "需要先完成自动核算。" });
-        els.notice.textContent = "每一组规格的数量都需要填写大于 0 的整数。";
+        els.result.textContent = `${els.address.value.trim() || "请粘贴地址"}\n\n${message}`;
+        setBestResult({ quoteText: message, processText: "需要先完成自动核算。" });
+        els.notice.textContent = missingIndex >= 0 ? message : "每一组规格的数量都需要填写大于 0 的整数。";
         els.notice.className = "notice error";
         return;
       }
