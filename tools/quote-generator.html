@@ -2457,7 +2457,7 @@
       return window.GoldFreightCore.resolveFreightSpec(spec);
     }
 
-    function currentGoldFreightItems() {
+    function currentGoldFreightItems(status = {}) {
       const sourceItems = els.multiMode.checked
         ? getProductCards().map(readProductCard)
         : [{
@@ -2467,17 +2467,20 @@
         }];
 
       if (sourceItems.some(item => (item.product || item.spec) && (!Number.isSafeInteger(item.quantity) || item.quantity <= 0))) return [];
-      return sourceItems
-        .filter((item) => isGoldQuoteProduct(item.product, item.spec))
-        .map((item) => {
+      const active = sourceItems.filter(item => item.quantity > 0);
+      const supported = active.filter(item => isGoldQuoteProduct(item.product, item.spec));
+      if (supported.length && supported.length !== active.length) {
+        status.error = '部分产品不支持鎏金板运费计算，不能自动合并询价。请分开询价或人工核对整票运费。';
+        return [];
+      }
+      return supported.map((item) => {
           const resolved = goldFreightSpec(item.spec);
           return {
             material: resolved?.material || "hard",
             specKey: resolved?.specKey || null,
             quantity: item.quantity
           };
-        })
-        .filter((item) => Number.isFinite(item.quantity) && item.quantity > 0);
+        });
     }
 
     function setQuoteBestResult(result = {}) {
@@ -2522,7 +2525,13 @@
             els.copyQuoteBestBtn.textContent = '复制百世快运报价';
             return;
         }
-      const items = currentGoldFreightItems();
+      const status = {};
+      const items = currentGoldFreightItems(status);
+      if (status.error) {
+        setQuoteFreightEmpty(status.error, '商品报价不受影响。');
+        setQuoteBestResult({ quoteText: status.error, processText: "请核对所有产品的规格和运输方式。" });
+        return;
+      }
       if (!items.length) {
         setQuoteFreightEmpty('请选择鎏金板硬质/软质规格并填写数量。', '四种鎏金快捷规格不限制产品名称；其它产品仍按原规则识别。');
         return;
