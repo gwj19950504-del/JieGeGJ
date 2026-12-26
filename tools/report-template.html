@@ -1190,6 +1190,7 @@
               <button class="btn section-reset-btn" id="resetTop" type="button">重置</button>
             </div>
           </div>
+          <div class="status" id="reportFeedback" role="status" hidden></div>
           <div class="grid three">
             <div class="field">
               <label for="month">当月月份</label>
@@ -1338,7 +1339,7 @@
         <div class="preview-head">
           <div>
             <h2>生成报备信息</h2>
-            <div class="status" id="statusText">填写时，报备文字会实时更新。</div>
+            <div class="status" id="statusText" role="status">填写时，报备文字会实时更新。</div>
           </div>
           <div class="preview-tools">
             <button class="btn primary-copy" id="copyBtn" type="button">复制</button>
@@ -1859,7 +1860,25 @@
       return `${month}-${projectNo}-张苗苗${nameNo}`;
     }
 
+    const reportFeedback = $("#reportFeedback");
+
+    function setReportFeedback(message, warn, showAtTop) {
+      statusText.textContent = message;
+      statusText.classList.toggle("warn", warn);
+      reportFeedback.textContent = showAtTop ? message : "";
+      reportFeedback.classList.toggle("warn", warn);
+      reportFeedback.hidden = !showAtTop;
+    }
+
+    function reportCopyIssue(text) {
+      if (!text.trim()) return "没有可复制的内容。";
+      if (/（微信：\s*）/.test(text)) return "项目身份缺少微信，请补全后再复制。";
+      return "";
+    }
+
     function refreshStatus(missing) {
+      reportFeedback.hidden = true;
+      reportFeedback.textContent = "";
       $("#identityWarning").textContent = missing.length
         ? `以下身份缺少微信：${missing.join("、")}`
         : "";
@@ -1911,10 +1930,11 @@
       buildReport();
     }
 
-    async function copyOutput() {
-      if (!output.value.trim()) {
-        statusText.textContent = "没有可复制的内容。";
-        statusText.classList.add("warn");
+    async function copyOutput(event) {
+      const atTop = event.currentTarget === $("#copyTop");
+      const issue = reportCopyIssue(output.value);
+      if (issue) {
+        setReportFeedback(issue, true, atTop);
         return;
       }
 
