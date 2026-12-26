@@ -1861,6 +1861,7 @@
     }
 
     const reportFeedback = $("#reportFeedback");
+    let reportRevision = 0;
 
     function setReportFeedback(message, warn, showAtTop) {
       statusText.textContent = message;
@@ -1881,6 +1882,7 @@
     }
 
     function refreshStatus(missing) {
+      reportRevision++;
       reportFeedback.hidden = true;
       reportFeedback.textContent = "";
       $("#identityWarning").textContent = missing.length
@@ -1934,17 +1936,25 @@
       buildReport();
     }
 
+    output.addEventListener("input", () => {
+      reportRevision++;
+      setReportFeedback("报备文字已手动编辑，复制将使用当前内容。", false, false);
+    });
+
     async function copyOutput(event) {
+      const revision = ++reportRevision;
+      const text = output.value;
       const atTop = event.currentTarget === $("#copyTop");
-      const issue = reportCopyIssue(output.value);
+      const issue = reportCopyIssue(text);
       if (issue) {
         setReportFeedback(issue, true, atTop);
         return;
       }
 
       try {
-        await navigator.clipboard.writeText(output.value);
+        await navigator.clipboard.writeText(text);
       } catch (error) {
+        if (revision !== reportRevision) return;
         output.focus();
         output.select();
         let copied = false;
@@ -1955,7 +1965,7 @@
           return;
         }
       }
-      setReportFeedback("已复制到剪贴板。", false, atTop);
+      if (revision === reportRevision) setReportFeedback("已复制到剪贴板。", false, atTop);
     }
 
     buildIdentityCards();
