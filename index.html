@@ -488,6 +488,8 @@
       activeId = tool.id;
       nav.querySelectorAll('.tool-button').forEach(function (button) {
         button.classList.toggle('active', button.dataset.tool === tool.id);
+        if (button.dataset.tool === tool.id) button.setAttribute('aria-current', 'page');
+        else button.removeAttribute('aria-current');
       });
       if (alreadyActive) { revealNavSelection(); return; }
       Object.keys(frames).forEach(function (frameId) {
