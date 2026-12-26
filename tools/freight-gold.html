@@ -1710,6 +1710,7 @@
     }
 
     function setBestResult(result = {}) {
+      els.copyBestBtn.disabled = !result.quoted;
       els.bestTotal.textContent = result.totalText || "-";
       els.bestQuote.textContent = result.quoteText || "请填写地址和规格数量";
       els.bestProcess.textContent = result.processText || "自动显示计算过程";
@@ -1773,8 +1774,7 @@
       }
 
       const address = els.address.value.trim() || "请粘贴地址";
-      els.copyBtn.disabled = false;
-      els.copyBestBtn.disabled = false;
+      els.copyBtn.disabled = address === "请粘贴地址";
       const template = `${address}\n\n${shipment.weightLine}\n${shipment.packageLine}\n${shipment.dbLine}`;
 
       els.weightLine.innerHTML = `${shipment.weightLine}<span class="shipment-lines">${shipment.detailLine}</span>`;
@@ -1791,7 +1791,7 @@
         db: shipment.db
       });
 
-      els.notice.textContent = shipment.notice;
+      els.notice.textContent = els.copyBtn.disabled ? `请先填写收货地址再复制。${shipment.notice}` : shipment.notice;
       els.notice.className = "notice";
     }
 
