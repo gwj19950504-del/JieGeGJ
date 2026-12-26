@@ -6717,7 +6717,30 @@
       return warnings;
     }
 
+    let orderCopyRevision = 0;
+    function showOrderCopySuccess(button, revision) {
+      if (revision !== orderCopyRevision) return;
+      const label = button.textContent;
+      button.textContent = "已复制";
+      window.setTimeout(() => {
+        if (revision === orderCopyRevision) button.textContent = label;
+      }, 1200);
+    }
+
+    function selectOrderCopyText(button, output, revision) {
+      if (revision !== orderCopyRevision) return;
+      const range = document.createRange();
+      range.selectNodeContents(output);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      button.textContent = "已选中，可手动复制";
+    }
+
     function checkOrderCopy(category, built) {
+      orderCopyRevision++;
+      els.copyOrderBestBtn.textContent = "复制百世快运报价";
+      els.copyFreightQuestionBtn.textContent = isCementWarehouse() ? "复制水泥板运费询价" : (isNingboWarehouseActive() ? "复制宁波运费询价" : "复制运费提问");
       els.copyBtn.textContent = "复制整段开单信息";
       const floor = document.getElementById("orderPriceCheck");
       floor.hidden = true;
@@ -7001,7 +7024,7 @@
       els.cementFreightHint.classList.toggle("hidden", !isCementWarehouse());
       els.freightQuestion.textContent = cementFreight ? cementFreight.text : (isNingboWarehouseActive() ? ningboFreightQuestion : zhejiangFreightQuestion);
       els.freightQuestionTitle.textContent = cementFreight ? "水泥板运费询价模板" : (isNingboWarehouseActive() ? "宁波运费询价模板" : "运费快速提问");
-      els.copyFreightQuestionBtn.textContent = cementFreight ? "复制水泥板运费询价" : (isNingboWarehouseActive() ? "复制宁波运费询价" : "复制运费提问");
+
       if (!manualResultMode) {
         renderingResult = true;
         els.result.textContent = normalizeLegacyPiecePriceNotes(lines.join("\n"));
@@ -7702,20 +7725,15 @@
       if (!review.hidden && !window.confirm(review.textContent + "\n确认按当前金额复制吗？")) return;
       activeMonthDraft.rolledOver = false;
       const copyText = cleanLegacyOrderResult();
+      const revision = orderCopyRevision;
       const remember = window.OrderHistory?.active();
       const savedCategory = !manualResultMode && currentWarehouseGroup() === "浙江仓" ? currentCategory() : "";
       try {
         await navigator.clipboard.writeText(copyText);
         if (remember) window.OrderHistory.save(copyText, savedCategory);
-        if (els.result.innerText === copyText) els.copyBtn.textContent = "已复制";
-        window.setTimeout(() => { els.copyBtn.textContent = "复制整段开单信息"; }, 1200);
+        if (els.result.innerText === copyText) showOrderCopySuccess(els.copyBtn, revision);
       } catch (error) {
-        const range = document.createRange();
-        range.selectNodeContents(els.result);
-        const selection = window.getSelection();
-        selection.removeAllRanges();
-        selection.addRange(range);
-        els.copyBtn.textContent = "已选中，可手动复制";
+        selectOrderCopyText(els.copyBtn, els.result, revision);
       }
     });
 
@@ -7729,35 +7747,24 @@
     els.copyFreightQuestionBtn.addEventListener("click", async () => {
       calculate();
       if (els.copyFreightQuestionBtn.disabled) return;
-      const defaultText = isCementWarehouse() ? "复制水泥板运费询价" : (isNingboWarehouseActive() ? "复制宁波运费询价" : "复制运费提问");
+      const revision = orderCopyRevision;
       try {
         await navigator.clipboard.writeText(els.freightQuestion.textContent);
-        els.copyFreightQuestionBtn.textContent = "已复制";
-        window.setTimeout(() => { els.copyFreightQuestionBtn.textContent = defaultText; }, 1200);
+        showOrderCopySuccess(els.copyFreightQuestionBtn, revision);
       } catch (error) {
-        const range = document.createRange();
-        range.selectNodeContents(els.freightQuestion);
-        const selection = window.getSelection();
-        selection.removeAllRanges();
-        selection.addRange(range);
-        els.copyFreightQuestionBtn.textContent = "已选中，可手动复制";
+        selectOrderCopyText(els.copyFreightQuestionBtn, els.freightQuestion, revision);
       }
     });
 
     els.copyOrderBestBtn.addEventListener("click", async () => {
       calculate();
       if (els.copyOrderBestBtn.disabled) return;
+      const revision = orderCopyRevision;
       try {
         await navigator.clipboard.writeText(els.orderBestQuote.textContent);
-        els.copyOrderBestBtn.textContent = "已复制";
-        window.setTimeout(() => { els.copyOrderBestBtn.textContent = "复制百世快运报价"; }, 1200);
+        showOrderCopySuccess(els.copyOrderBestBtn, revision);
       } catch (error) {
-        const range = document.createRange();
-        range.selectNodeContents(els.orderBestQuote);
-        const selection = window.getSelection();
-        selection.removeAllRanges();
-        selection.addRange(range);
-        els.copyOrderBestBtn.textContent = "已选中，可手动复制";
+        selectOrderCopyText(els.copyOrderBestBtn, els.orderBestQuote, revision);
       }
     });
 
