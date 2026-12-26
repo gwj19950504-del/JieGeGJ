@@ -66,7 +66,7 @@ body.apple-ui[data-page="brick-layout"] input[aria-invalid="true"] { border-colo
   .brick-settings,.brick-preview { padding: 16px; }
   .brick-workspace { gap: 16px; }
   .export-actions { width: 100%; }
-  .export-actions button { flex: 1; padding: 10px 6px !important; font-size: 13px !important; white-space: nowrap; }
+  body.apple-ui[data-page="brick-layout"] .export-actions button { flex: 1; padding: 10px 6px !important; font-size: 13px !important; white-space: nowrap; }
   .brick-drawing { overflow-x: auto; }
   .brick-drawing > svg { min-width: 620px; }
   .canvas-scroll-hint { display: block; margin-bottom: 10px; }
