@@ -1175,7 +1175,7 @@
     <header>
       <div>
         <h1>项目报备快速生成器</h1>
-        <p class="subhead">左侧填写，右侧实时生成报备文字；看右侧就能马上确认格式有没有问题。</p>
+        <p class="subhead">填写项目信息后，报备文字会实时更新。复制前可以直接编辑。</p>
       </div>
       <div class="toolbar"></div>
     </header>
@@ -1338,7 +1338,7 @@
         <div class="preview-head">
           <div>
             <h2>生成报备信息</h2>
-            <div class="status" id="statusText">左侧填写时，这里会实时变化。</div>
+            <div class="status" id="statusText">填写时，报备文字会实时更新。</div>
           </div>
           <div class="preview-tools">
             <button class="btn primary-copy" id="copyBtn" type="button">复制</button>
@@ -1864,8 +1864,8 @@
         : "";
 
       statusText.textContent = missing.length
-        ? "右侧已实时更新，但有身份缺少微信。"
-        : "右侧已实时更新，也可以直接手动编辑文字。";
+        ? "有身份缺少微信，请补充。"
+        : "报备文字已更新，可直接编辑。";
       statusText.classList.toggle("warn", missing.length > 0);
     }
 
@@ -1899,7 +1899,7 @@
     function resetForm() {
       $("#reportForm").reset();
       $("#month").value = currentMonth();
-      statusText.textContent = "左侧填写时，这里会实时变化。";
+      statusText.textContent = "填写时，报备文字会实时更新。";
       statusText.classList.remove("warn");
       $("#identityWarning").textContent = "";
       $$(".identity").forEach((card) => card.classList.remove("on"));
