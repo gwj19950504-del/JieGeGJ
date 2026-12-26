@@ -1811,7 +1811,8 @@
       if (!area) return "";
       const mode = document.querySelector("input[name='areaMode']:checked").value;
       if (mode === "free") return area;
-      return `${area}平方左右`;
+      const amount = area.replace(/(\d)\s*(?:平方米|平方|平米|平|㎡|m[²2])?\s*(?:左右)?$/i, "$1");
+      return `${amount}平方左右`;
     }
 
     function selectedSituation() {
