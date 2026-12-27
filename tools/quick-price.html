@@ -1039,6 +1039,12 @@
       }
     }
     function searchNow() { const q = els.query.value.trim(); renderSuggestions(q); if (!q) { els.results.innerHTML = '<div class="panel empty">输入关键词后显示价格。鎏金板同时显示底价与最低售价，其他产品保持原有价格展示。</div>'; return; } renderSearchPage(matchingEntries(q)); }
+    els.query.addEventListener('keydown', event => {
+      if (event.isComposing || event.keyCode === 229 || !['Enter','Escape'].includes(event.key)) return;
+      event.preventDefault();
+      els.suggestions.classList.remove('show');
+      if (event.key === 'Enter') els.query.blur();
+    });
     els.query.addEventListener('input', searchNow); els.query.addEventListener('focus', () => renderSuggestions(els.query.value)); els.clearSearchBtn.addEventListener('click', () => { els.query.value = ''; els.suggestions.classList.remove('show'); searchNow(); els.query.focus(); }); document.addEventListener('click', (event) => { if (!event.target.closest('.search-wrap')) els.suggestions.classList.remove('show'); });
     function loadQuickWords() {
       try {
