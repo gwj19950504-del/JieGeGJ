@@ -1883,7 +1883,21 @@
       reportFeedback.hidden = !showAtTop;
     }
 
+    function reportCodeIssue() {
+      const month = trimValue("#month").normalize("NFKC");
+      const project = trimValue("#projectNo").normalize("NFKC");
+      const suffix = trimValue("#nameNo").normalize("NFKC");
+      if (month && !/^(?:0?[1-9]|1[0-2])\s*月?$/.test(month)) return "当月月份请填写 1 至 12。";
+      if (/^(?:[-−]\s*\d+(?:\.\d*)?|\d*\.\d+)$/.test(project)) return "请核对编号，不能填写负数或小数。";
+      if (suffix && !/^\d+$/.test(suffix)) return "张苗苗后缀请填写整数。";
+      return "";
+    }
+
     function reportCopyIssue(text) {
+      if (text.startsWith("项目报备：") && text.split("\n", 1)[0] === line("项目报备", projectReportCode())) {
+        const issue = reportCodeIssue();
+        if (issue) return issue;
+      }
       if (!text.trim()) return "没有可复制的内容。";
       if (/（微信：\s*）/.test(text)) return "项目身份缺少微信，请补全后再复制。";
       const fields = $$(".situation-field:not([hidden]) input");
@@ -1895,16 +1909,13 @@
 
     function refreshStatus(missing) {
       reportRevision++;
-      reportFeedback.hidden = true;
-      reportFeedback.textContent = "";
       $("#identityWarning").textContent = missing.length
         ? `以下身份缺少微信：${missing.join("、")}`
         : "";
 
-      statusText.textContent = missing.length
-        ? "有身份缺少微信，请补充。"
-        : "报备文字已更新，可直接编辑。";
-      statusText.classList.toggle("warn", missing.length > 0);
+      const codeIssue = reportCodeIssue();
+      setReportFeedback(codeIssue || (missing.length ? "有身份缺少微信，请补充。" : "报备文字已更新，可直接编辑。"),
+        Boolean(codeIssue || missing.length), Boolean(codeIssue));
     }
 
     function buildReport() {
