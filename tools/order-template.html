@@ -5340,7 +5340,7 @@
     function repairAgentFees(warehouse = currentWarehouse()) {
       const enabled = repairAgentEnabled(warehouse);
       const items = repairAgentRows().filter((row) => enabled && row.checked.checked).map((row) => {
-        const qty = Math.max(1, Number(row.qty.value || "1") || 1);
+        const qty = Math.max(0, Number(row.qty.value) || 0);
         return { ...row, qtyValue: qty, amount: row.price * qty };
       });
       return {
@@ -6737,6 +6737,24 @@
       button.textContent = "已选中，可手动复制";
     }
 
+    function missingAccessoryQuantity() {
+      if (repairAgentEnabled()) {
+        const row = repairAgentRows().find(({ checked, qty }) => checked.checked
+          && (!qty.value || !qty.validity.valid || !Number.isSafeInteger(Number(qty.value))));
+        if (row) return { field: row.qty, message: `修补剂 ${row.weight}g 数量请填正整数，或取消勾选。` };
+      }
+      const prefix = isCementWarehouse() ? "cement" : currentWarehouse() === "浙江仓" ? "zhejiang" : "";
+      if (!prefix) return null;
+      for (const name of ["Glue", "Protect1kg", "Protect5kg"]) {
+        const checkbox = els[prefix + name];
+        const field = els[prefix + name + "Qty"];
+        if (checkbox.checked && !field.value.trim()) {
+          return { field, message: field.labels[0].textContent.trim() + "未填写，请填数量或取消勾选。" };
+        }
+      }
+      return null;
+    }
+
     function checkOrderCopy(category, built) {
       orderCopyRevision++;
       els.copyOrderBestBtn.textContent = "复制百世快运报价";
@@ -6759,7 +6777,7 @@
       const rows = orderCheckRows(category);
       floor.textContent = orderFloorWarnings(category, rows).join("\n");
       floor.hidden = !floor.textContent;
-      const issue = orderMissingField(category, rows);
+      const issue = orderMissingField(category, rows) || missingAccessoryQuantity();
       if (!issue) {
         if (els.copyBtn.disabled) return;
         const warnings = [];
@@ -6783,6 +6801,7 @@
       jump.hidden = false;
       jump.textContent = "去补填：" + issue.message.split("，")[0];
       jump.onclick = () => {
+        if (issue.field.closest("#repairAgentBody")) setRepairAgentExpanded(true);
         issue.field.focus({ preventScroll: true });
         issue.field.scrollIntoView({ block: "center" });
       };
