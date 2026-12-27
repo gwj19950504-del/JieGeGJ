@@ -81,7 +81,17 @@
     const activeProducts = () => state.multi ? state.products : state.products.slice(0,1);
     const payload = () => ({...state, products:activeProducts(), different: state.multi && state.different});
     const calc = () => window.QuoteMath.calculate(payload());
-    function notify(text) { $('message').textContent = text; clearTimeout(toastTimer); toastTimer = setTimeout(() => $('message').textContent = '', 4500); }
+    function clearCopyNotice() {
+        clearTimeout(toastTimer);
+        $('message').textContent = '';
+        delete $('message').dataset.copy;
+    }
+    function notify(text, copy = false) {
+        clearCopyNotice();
+        if (copy) $('message').dataset.copy = '1';
+        $('message').textContent = text;
+        toastTimer = setTimeout(clearCopyNotice, 4500);
+    }
     function numField(key, title, p, options='') {
         return '<label>'+title+'<input type="number" data-p="'+key+'" min="0" step="'+(key==='qty'?'1':'any')+'" value="'+escape(p[key])+'" '+options+'></label>';
     }
@@ -169,6 +179,7 @@
         return null;
     }
     function update(){
+        if ($('message').dataset.copy === '1') clearCopyNotice();
         $('quoteDateDisplay').textContent = $('quoteDate').value || '选择日期';
         const data=payload(), result=calc();
         $('warehouseBar').hidden=!state.multi; $('addProduct').hidden=!state.multi;
@@ -432,6 +443,13 @@
         const customerButton = $('png'), internalButton = $('internalPng');
         if (customerButton.disabled || internalButton.disabled) return;
         const button = internal ? internalButton : customerButton;
+        const version = revision;
+        clearCopyNotice();
+        const changed = () => {
+            if (revision === version) return false;
+            notify(internal ? '报价已修改，内部图请勿外发，需要留存请重新复制。' : '报价已修改，请重新复制客户报价图。', true);
+            return true;
+        };
         const label = button.textContent;
         customerButton.disabled = internalButton.disabled = true;
         button.textContent = '复制中…';
@@ -443,15 +461,16 @@
                 if(!window.ClipboardItem || !navigator.clipboard?.write)throw Error('没有图像剪贴板');
                 // Register the write in this click gesture, including on Safari.
                 await navigator.clipboard.write([new ClipboardItem({'image/png':image})]);
-                notify(internal ? '已复制内部留存图。包含还原信息，请勿发给客户。' : '已复制客户报价图，可粘贴发给客户。');
+                if (!changed()) notify(internal ? '已复制内部留存图。包含还原信息，请勿发给客户。' : '已复制客户报价图，可粘贴发给客户。', true);
             }catch{
                 const blob=await image;
+                if (changed()) return;
                 $('saveTitle').textContent = internal ? '手动复制内部留存图（可还原，请勿外发）' : '手动复制客户报价图';
                 $('saveImage').alt = internal ? '内部留存图，可还原' : '客户报价图';
                 currentBlobUrl=URL.createObjectURL(blob);$('saveImage').src=currentBlobUrl;
                 $('saveDialog').showModal();
             }
-        }catch(error){notify(internal ? '内部留存图未复制：'+(error.message || '请重试。') : '客户报价图生成失败，请重试。');}
+        }catch(error){if (!changed()) notify(internal ? '内部留存图未复制：'+(error.message || '请重试。') : '客户报价图生成失败，请重试。', true);}
         finally{customerButton.disabled=internalButton.disabled=false;button.textContent=label;}
     }
     $('png').onclick = () => copyQuoteImage(false);
