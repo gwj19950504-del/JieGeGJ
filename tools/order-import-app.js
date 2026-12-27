@@ -65,7 +65,8 @@
   // 未知价格、重复项和不适用的仓库/品类均保留原文，不以新价替换旧价。
   function restoreDetailCharges(state, plan) {
     const zhejiang = plan.group === '浙江仓';
-    if (!plan.candidates.length || !zhejiang) return;
+    const cement = plan.category === 'cement';
+    if (!plan.candidates.length || (!zhejiang && !cement)) return;
     function match(prefix, check, qty, fees) {
       const lines = plan.candidates.filter(item => item.line.startsWith(prefix));
       if (lines.length !== 1) return;
@@ -94,6 +95,12 @@
     }
     if (plan.category === 'liujin') {
       for (const row of repairAgentRows()) match('修补剂' + row.weight + 'g', row.checked, row.qty, repairAgentFees);
+    }
+    if (cement) {
+      match('胶', els.cementGlue, els.cementGlueQty, cementAccessoryLines);
+      match('保护剂1KG', els.cementProtect1kg, els.cementProtect1kgQty, cementAccessoryLines);
+      match('保护剂5KG', els.cementProtect5kg, els.cementProtect5kgQty, cementAccessoryLines);
+      return;
     }
     match('胶水', els.zhejiangGlue, els.zhejiangGlueQty, zhejiangAccessoryFees);
     match('保护剂1KG', els.zhejiangProtect1kg, els.zhejiangProtect1kgQty, zhejiangAccessoryFees);
