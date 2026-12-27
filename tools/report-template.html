@@ -1822,7 +1822,7 @@
       if (!area) return "";
       const mode = document.querySelector("input[name='areaMode']:checked").value;
       if (mode === "free") return area;
-      const match = area.match(/^(.+?\d|\d)\s*(?:平方米|平方|平米|平|方|㎡|m[²2])?\s*(?:左右)?$/i);
+      const match = area.match(/^(.*?\d)\s*(?:平方米|平方|平米|平|方|㎡|m[²2])?\s*(?:左右)?$/i);
       if (!match) return area;
       const amount = match[1];
       return `${amount}平方左右`;
