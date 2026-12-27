@@ -202,7 +202,9 @@
 
 @media print {
   .quote-sheet {
-    width: 100%;
+    /* 两侧各留 1mm，避免 A4 可打印区域取整时裁掉右侧表线。 */
+    width: calc(100% - 2mm);
+    margin-inline: auto;
     color: #000;
     font-size: 8pt;
     line-height: 1.25;
@@ -245,7 +247,8 @@
     font-size: 8pt;
   }
 
-  .quote-sheet__column-head th {
+  .quote-sheet__column-head th,
+  .quote-sheet__column-head .quote-sheet__price-head {
     height: 7mm;
     font-size: 7.5pt;
   }
