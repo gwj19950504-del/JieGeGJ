@@ -1796,7 +1796,8 @@
       }
 
       const city = Object.keys(provinceByCity).sort((a, b) => b.length - a.length)
-        .find((item) => value.startsWith(item) && !/^[路街巷道]/.test(value.slice(item.length)));
+        // 「朝阳区」等区名不等于同名城市；有明确城市或省份时仍按原地址匹配。
+        .find((item) => value.startsWith(item) && !/^\s*[路街巷道区]/.test(value.slice(item.length)));
       if (!city) {
         return { text: value, label: "未匹配", matched: false };
       }
