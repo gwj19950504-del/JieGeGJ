@@ -204,7 +204,8 @@
   byId('manualCopiedBtn').addEventListener('click', () => copyApplication(true));
   nextButtons.forEach(button => button.addEventListener('click', nextApplication));
   byId('demoBtn').addEventListener('click', () => {
-    if ([byId('customerRaw').value, byId('product').value, byId('paymentTime').value, byId('orderNumber').value,
+    if ([byId('customerRaw').value, byId('product').value, byId('quantity').value, byId('total').value,
+        byId('remark').value, byId('paymentTime').value, byId('orderNumber').value,
       readState().customerAffiliation].some(Boolean)
         && !confirm('示例会替换当前客户资料、订单信息和商品明细，继续吗？')) return;
     resetOrderContext();
