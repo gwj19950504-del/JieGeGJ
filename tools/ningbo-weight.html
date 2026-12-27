@@ -2475,7 +2475,11 @@
       calculate();
     }
 
+    let copyRevision = 0;
     function calculate() {
+      copyRevision++;
+      els.copySummary.textContent = "复制计算结果";
+      els.copyFreight.textContent = "复制运费询价模板";
       const rollEligible = Boolean(window.NingboFreightCore.rollProductFamily(selectedProduct.name));
       const named3D = /3d/i.test(selectedProduct.name);
       els.rollPanel.classList.toggle("hidden", !rollEligible);
@@ -2563,12 +2567,13 @@
       document.body.appendChild(textarea);
       textarea.focus();
       textarea.select();
-      const ok = document.execCommand("copy");
-      textarea.remove();
-      return ok;
+      try { return document.execCommand("copy"); }
+      catch { return false; }
+      finally { textarea.remove(); }
     }
 
     async function copyText(text, button, originalLabel) {
+      const revision = copyRevision;
       let copied = false;
       try {
         if (navigator.clipboard && window.isSecureContext) {
@@ -2578,9 +2583,10 @@
       } catch {
         copied = false;
       }
+      if (revision !== copyRevision) return;
       if (!copied) copied = copyByTextarea(text);
       button.textContent = copied ? "已复制" : "复制失败";
-      setTimeout(() => { button.textContent = originalLabel; }, 1200);
+      setTimeout(() => { if (revision === copyRevision) button.textContent = originalLabel; }, 1200);
     }
 
     els.search.addEventListener("input", () => {
