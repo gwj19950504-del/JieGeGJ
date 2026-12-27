@@ -70,6 +70,7 @@
     if (!plan.candidates.length || (!zhejiang && !cement)) return;
     function match(prefix, check, qty, fees) {
       const lines = plan.candidates.filter(item => item.line.startsWith(prefix));
+      lines.forEach(item => plan.unverified.add(item));
       if (lines.length !== 1) return;
       const item = lines[0];
       if (state.extraLines.filter(line => line === item.line).length !== 1) return;
@@ -88,6 +89,7 @@
         return;
       }
       plan.matched.add(item);
+      plan.unverified.delete(item);
     }
     if (plan.category === 'liujin' || plan.category === 'sandstone') {
       const area = liujinRows().map(readLiujinProduct).reduce((sum, item) => sum + item.area, 0);
@@ -156,7 +158,7 @@
       if (category!=='songnuo' && category!=='custom' && item.unit!=='piece') throw new Error('该仓库需要片数明细，不能由面积猜算片数。');
       if (category==='other' && item.priceBasis==='area' && !areaFromSpecText(item.spec)) notices.push('缺少完整规格，暂保留原明细的单片价；补齐规格后请核对计价方式。');
     }
-    return {group,category,specKeys,logistics:availableLogistics.includes(logistics)?logistics:'',notices,candidates,matched:new Set()};
+    return {group,category,specKeys,logistics:availableLogistics.includes(logistics)?logistics:'',notices,candidates,matched:new Set(),unverified:new Set()};
   }
   function fill(state, plan) {
     const newIndex=els.orderIndex.value;
@@ -318,8 +320,11 @@
       const pending = result.state.extraLines.filter(line=>!matched.some(item=>item.line===line));
       if(pending.length) plan.notices.push('以下原文未自动计入费用，请在上方补充核对：\n'+pending.join('\n'));
       const partial=result.state.total===null || pending.length || incomplete;
+      if (plan.unverified.size) {
+        differences.push('以下费用与当前规则不符或明细重复，未计入 KD；确认还原后请手工核对补齐：', ...[...plan.unverified].map(item => item.line));
+      }
       if(!partial && result.state.sourceKd!==null && Math.abs(Number(els.kdPreview.textContent)-result.state.sourceKd)>0.05) differences.push(`KD：原单${money(result.state.sourceKd)}，按当前规则计算${els.kdPreview.textContent}。`);
-      if(differences.length && !partial && !allowDifference) {
+      if(differences.length && (!partial || plan.unverified.size) && !allowDifference) {
         restore(snapshot);
         confirmBox.hidden=false;accepted.checked=false;
         preview.textContent='已识别，但发现需核对的差异，当前开单未改变：\n'+differences.join('\n');
