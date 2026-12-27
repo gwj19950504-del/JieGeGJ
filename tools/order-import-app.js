@@ -56,6 +56,7 @@
     calculate();
     snapshot.datasets.forEach(({node,className,hidden})=>{if(className===null)node.removeAttribute('class');else node.setAttribute('class',className);node.hidden=hidden;});
     snapshot.hints.forEach(({node,text})=>node.textContent=text);
+    setRepairAgentExpanded(!els.repairAgentBody.hidden);
     if (snapshot.manual) els.result.innerHTML = snapshot.result;
     snapshot.focus?.focus({preventScroll:true});
     window.scrollTo(snapshot.scrollX,snapshot.scrollY);
