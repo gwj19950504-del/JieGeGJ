@@ -350,7 +350,7 @@
     return /(?:费|DB|KD|税金|扣点|防水|耐磨|打孔|修补剂|保护剂|辅料|胶水|元|=|\d)/i.test(segment);
   }
 
-  function parseDetail(detail, state, errors, warnings, notices) {
+  function parseDetail(detail, state, errors, warnings, notices, chargeCandidates) {
     const segments = detail
       .replace(/\r\n?/g, '\n')
       .replace(/\n+/g, '，')
@@ -445,7 +445,9 @@
       // must explicitly decide whether to support them; they are never silently discarded.
       if (isFeeLikeResidual(segment)) {
         state.extraLines.push(segment);
-        addUnique(notices, `发现暂未自动回填的附加费用或明细：“${segment}”；请人工核对。`);
+        const notice = `发现暂未自动回填的附加费用或明细：“${segment}”；请人工核对。`;
+        chargeCandidates.push({ line: segment, notice });
+        addUnique(notices, notice);
         foundFeeOrProduct = true;
       } else {
         state.extraLines.push(segment);
@@ -465,7 +467,8 @@
     const warnings = [];
     const notices = [];
     const state = createState();
-    const result = () => ({ ok: errors.length === 0, errors, warnings, notices, state });
+    const chargeCandidates = [];
+    const result = () => ({ ok: errors.length === 0, errors, warnings, notices, state, chargeCandidates });
     const source = String(input ?? '').replace(/\r\n?/g, '\n');
     if (!source.trim()) {
       addUnique(errors, '请先粘贴一份完整开单正文。');
@@ -615,7 +618,7 @@
     }
 
     const detailText = body.slice(markerEnd('detail'), nextFieldIndex('detail')).trim();
-    const detailMetadata = parseDetail(detailText, state, errors, warnings, notices);
+    const detailMetadata = parseDetail(detailText, state, errors, warnings, notices, chargeCandidates);
 
     if (firstField('total')) {
       const totalValue = body.slice(markerEnd('total'), nextFieldIndex('total')).trim();

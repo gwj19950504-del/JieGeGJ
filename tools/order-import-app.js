@@ -61,10 +61,48 @@
     window.scrollTo(snapshot.scrollX,snapshot.scrollY);
   }
   function normalizedSpec(value) { return String(value).replace(/[×xX＊]/g,'*').replace(/\s|mm|毫米|硬质-?|软质-?/gi,''); }
-  function preflight(state) {
+  // 只接受“货物明细”中的整项；先试填，再用当前开单函数逐字核验面积、单价及合计。
+  // 未知价格、重复项和不适用的仓库/品类均保留原文，不以新价替换旧价。
+  function restoreDetailCharges(state, plan) {
+    const zhejiang = plan.group === '浙江仓';
+    if (!plan.candidates.length || !zhejiang) return;
+    function match(prefix, check, qty, fees) {
+      const lines = plan.candidates.filter(item => item.line.startsWith(prefix));
+      if (lines.length !== 1) return;
+      const item = lines[0];
+      if (state.extraLines.filter(line => line === item.line).length !== 1) return;
+      const original = qty?.value;
+      if (qty) {
+        const tail = item.line.slice(prefix.length);
+        const count = tail.startsWith('：') ? 1 : Number(/^\*(\d+)/.exec(tail)?.[1]);
+        if (!Number.isSafeInteger(count) || count < 1) return;
+        setValue(qty, count);
+      }
+      check.checked = true;
+      const calculated = fees();
+      if (!Number.isSafeInteger(calculated.amount) || !calculated.lines.includes(item.line)) {
+        check.checked = false;
+        if (qty) qty.value = original;
+        return;
+      }
+      plan.matched.add(item);
+    }
+    if (plan.category === 'liujin' || plan.category === 'sandstone') {
+      const area = liujinRows().map(readLiujinProduct).reduce((sum, item) => sum + item.area, 0);
+      match('防水', els.waterproofCoating, null, () => coatingLines(area));
+      match('耐磨罩面', els.wearCoating, null, () => coatingLines(area));
+    }
+    if (plan.category === 'liujin') {
+      for (const row of repairAgentRows()) match('修补剂' + row.weight + 'g', row.checked, row.qty, repairAgentFees);
+    }
+    match('胶水', els.zhejiangGlue, els.zhejiangGlueQty, zhejiangAccessoryFees);
+    match('保护剂1KG', els.zhejiangProtect1kg, els.zhejiangProtect1kgQty, zhejiangAccessoryFees);
+    match('保护剂5KG', els.zhejiangProtect5kg, els.zhejiangProtect5kgQty, zhejiangAccessoryFees);
+  }
+  function preflight(state, candidates = []) {
     if (!state.products.length || state.products.length > 5) throw new Error('现有开单表单支持1至5个产品，请只粘贴对应的一张完整订单。');
     const notices=[];
-    if(state.extraLines?.length)notices.push('以下原文未自动计入费用，请在上方补充核对：\n'+state.extraLines.join('\n'));
+
     let group = state.customWarehouse ? '自选仓' : state.warehouse;
     let category = 'other';
     let specKeys = [];
@@ -110,7 +148,7 @@
       if (category!=='songnuo' && category!=='custom' && item.unit!=='piece') throw new Error('该仓库需要片数明细，不能由面积猜算片数。');
       if (category==='other' && item.priceBasis==='area' && !areaFromSpecText(item.spec)) notices.push('缺少完整规格，暂保留原明细的单片价；补齐规格后请核对计价方式。');
     }
-    return {group,category,specKeys,logistics:availableLogistics.includes(logistics)?logistics:'',notices};
+    return {group,category,specKeys,logistics:availableLogistics.includes(logistics)?logistics:'',notices,candidates,matched:new Set()};
   }
   function fill(state, plan) {
     const newIndex=els.orderIndex.value;
@@ -219,7 +257,10 @@
     if(state.allocation) {els.allocationEnabled.checked=true;setValue(els.allocationText,state.allocation);}
     syncRemarkPresetAvailability();
     document.querySelectorAll('.remarkPreset').forEach(node=>node.checked=false);
+    restoreDetailCharges(state,plan);
     let remark=state.remark==='无'?'':state.remark;
+    const coatingTail = (els.wearCoating.checked ? '【耐磨罩面】' : '') + (els.waterproofCoating.checked ? '【做好防水】' : '');
+    if (coatingTail && remark.endsWith(coatingTail)) remark = remark.slice(0,-coatingTail.length);
     // 自动方向标签位于手写内容和固定快捷备注之间。只拆这一处，手写说明原样保留。
     const direction='【注意纹路统一方向】';
     const offset=remark.lastIndexOf(direction);
@@ -255,7 +296,7 @@
     categoryWrap.hidden=Boolean(result.state?.customWarehouse) || result.state?.warehouse!=='浙江仓';
     if(!result.ok){preview.textContent='暂不能回填，当前开单未改变：\n'+result.errors.join('\n');return;}
     let plan;
-    try {plan=preflight(result.state);} catch(error){preview.textContent='暂不能回填，当前开单未改变：\n'+error.message;return;}
+    try {plan=preflight(result.state,result.chargeCandidates);} catch(error){preview.textContent='暂不能回填，当前开单未改变：\n'+error.message;return;}
     const snapshot=capture();
     applying=true;
     try {
@@ -265,7 +306,10 @@
       const expectedMaterial=result.state.products.reduce((sum,item)=>sum+item.lineAmount,0);
       const differences=[...result.warnings];
       if(Math.abs(actualMaterial-expectedMaterial)>0.05) differences.push(`材料费：原单${money(expectedMaterial)}，当前明细计算${money(actualMaterial)}。`);
-      const partial=result.state.total===null || result.state.extraLines?.length || incomplete;
+      const matched = [...plan.matched];
+      const pending = result.state.extraLines.filter(line=>!matched.some(item=>item.line===line));
+      if(pending.length) plan.notices.push('以下原文未自动计入费用，请在上方补充核对：\n'+pending.join('\n'));
+      const partial=result.state.total===null || pending.length || incomplete;
       if(!partial && result.state.sourceKd!==null && Math.abs(Number(els.kdPreview.textContent)-result.state.sourceKd)>0.05) differences.push(`KD：原单${money(result.state.sourceKd)}，按当前规则计算${els.kdPreview.textContent}。`);
       if(differences.length && !partial && !allowDifference) {
         restore(snapshot);
@@ -280,7 +324,7 @@
         freight:Number(result.state.freightAmount || 0), total:result.state.total,
         pay:currentFreightPay(), logistics:currentLogistics(), kept:{}
       };
-      const notices=[...(result.notices||[]),...plan.notices,...(incomplete?[incomplete]:[])];
+      const notices=[...result.notices.filter(notice=>!matched.some(item=>item.notice===notice)),...plan.notices,...(incomplete?[incomplete]:[])];
       preview.textContent=`已还原 ${result.state.warehouse} · ${result.state.products.length} 个产品。\n旧单号 ${result.state.sourceOrderNo} 仅供核对；新单号沿用当前日期及上方编号。\n${result.state.total===null?'原文缺少合计，已留空，请补充后再开单。':`保留原合计 ${money(result.state.total)} 元。`}已保留明确识别的单价与费用；缺项不猜填，税金不倒推税率。`+(notices.length?'\n待核对/未回填信息：\n'+[...new Set(notices)].join('\n'):'')+(differences.length?'\n'+(partial?'待核对差异：':'已确认差异：')+'\n'+differences.join('\n'):'');
       text.focus({preventScroll:true});window.scrollTo(snapshot.scrollX,snapshot.scrollY);
     } catch(error) {
