@@ -3323,7 +3323,7 @@
   <script src="freight-gold-core.js?v=20261030-1"></script>
   <script src="ningbo-freight-core.js?v=20261116-1"></script>
   <script src="ningbo-order-packaging.js?v=20261201-4"></script>
-  <script src="order-import.js?v=20261223-1"></script>
+  <script src="order-import.js?v=20261227-1"></script>
   <script>
     const productData = window.JieGeProductData;
     const specs = productData.liujinSpecs;
@@ -6058,9 +6058,8 @@
       return result ? { ...result, warnings } : null;
     }
 
-    function ningboFreightQuestionText(packaging) {
+    function ningboFreightQuestionText(packaging, calc) {
       const address = els.receiverAddress.value.trim();
-      const calc = ningboFreightCalculation();
       if (packaging?.recognized && (packaging.warning || !ningboFreightPackageMatches(packaging, calc))) {
         const retained = els.crateFee.dataset.ningboPackagingImported === '1';
         const details = retained ? {warning:'旧单包装费已保留，请核实原包装方式。'} : packaging;
@@ -7031,7 +7030,13 @@
           warehouse === "浙江仓" && built.db > 0 ? `DB：${money(built.db)}` : ""
         ].filter(Boolean)
       ].join("\n");
-      const ningboFreightQuestion = isNingboWarehouseActive() ? ningboFreightQuestionText(ningboPackaging) : "";
+      const ningboShipment = isNingboWarehouseActive() ? ningboFreightCalculation() : null;
+      const shipmentError = ningboShipment && !ningboShipment.manual && window.InputValidation.calculationError([
+        ningboShipment.productWeight, ningboShipment.shippingWeight, ningboShipment.crateHeight, ningboShipment.contentThickness
+      ]);
+      if (shipmentError) orderRangeError = shipmentError;
+      const ningboFreightQuestion = shipmentError ? "重量或包装尺寸超出可精确计算范围，请核对片数。"
+        : isNingboWarehouseActive() ? ningboFreightQuestionText(ningboPackaging, ningboShipment) : "";
       const cementFreight = isCementWarehouse() ? cementFreightQuestion() : null;
       const freightReady = !!rawAddress && (isNingboWarehouseActive()
         ? built.qty > 0 && ningboPackagingRows().every(row => !row.hasInput || (row.productName && row.specText && row.quantityValid))
@@ -7806,7 +7811,7 @@
     els.fillNingboBtn.addEventListener("click", fillNingboDemo);
     els.fillSongnuoBtn.addEventListener("click", fillSongnuoDemo);
   </script>
-  <script src="order-import-app.js?v=20261222-2"></script>
+  <script src="order-import-app.js?v=20261227-1"></script>
   <script src="order-history.js?v=20261222-2"></script>
 </body>
 </html>
