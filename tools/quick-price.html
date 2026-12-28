@@ -28,6 +28,11 @@
     .suggestion:hover, .suggestion:focus { background:rgba(31,122,82,.1); outline:none; }
     .suggestion strong { font-size:16px; line-height:1.25; }
     .suggestion span { color:var(--muted); font-size:12px; line-height:1.35; }
+    .suggestion > span { min-width:0; overflow-wrap:anywhere; }
+    .suggestion-head { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 12px; }
+    .suggestion-price { display:inline-flex; align-items:baseline; gap:4px; white-space:nowrap; font-style:normal; font-size:16px; font-weight:600; line-height:1.25; color:var(--apple-green, #146c43); font-variant-numeric:tabular-nums; }
+    .suggestion-price.is-minimum { color:var(--apple-red, #b42318); }
+    .suggestion-price small { font-size:13px; font-weight:400; }
     .quick-tags { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
     .tag-btn { border:1px solid rgba(31,122,82,.22); border-radius:999px; background:#fff; color:#145b3d; padding:7px 11px; font:inherit; font-weight:800; cursor:pointer; }
     .tag-btn:hover { background:var(--soft); }
@@ -1022,7 +1027,45 @@
         .sort((a,b) => b.score - a.score || (a.entry.sortOrder || 100) - (b.entry.sortOrder || 100) || a.entry.title.localeCompare(b.entry.title, 'zh-Hans-CN') || a.entry.warehouse.localeCompare(b.entry.warehouse, 'zh-Hans-CN'))
         .map(item => item.entry);
     }
-    function renderSuggestions(query) { const matches = matchingEntries(query).slice(0,12); els.suggestions.classList.toggle('show', Boolean(query.trim()) && matches.length > 0); els.suggestions.innerHTML = matches.map((entry,index) => '<button class="suggestion" type="button" data-index="' + index + '"><strong>' + esc(entry.title) + '</strong><span>' + esc(entry.warehouse) + ' · ' + esc(entry.category) + (entry.aliases.length ? ' · ' + esc(entry.aliases.join(' / ')) : '') + '</span></button>').join(''); els.suggestions.querySelectorAll('.suggestion').forEach((button) => { button.addEventListener('click', () => { const entry = matches[Number(button.dataset.index)]; els.query.value = entry.aliases[0] || entry.title; els.suggestions.classList.remove('show'); renderResults([entry]); }); }); }
+    function suggestionPrices(entry) {
+      // 混凝土总表按厚度分项，不能用空的行价格；同名商品仍按各自仓库汇总。
+      const rows = entry.rows.flatMap(row => row.priceItems || [row]);
+      const unit = entry.unit || '';
+      const suffix = unit.includes('元每片') ? '元/片' : unit === '报价' ? '元' : '元/㎡';
+      const label = unit.startsWith('最低成交价') ? '最低成交价'
+        : unit.startsWith('最低售价') || entry.type === 'concrete' ? '最低售价'
+        : unit === '报价' ? '报价' : '底价';
+      function amount(key, title) {
+        const values = rows.map(row => row[key])
+          .filter(value => value != null && String(value).trim() !== '')
+          .map(Number).filter(Number.isFinite);
+        if (!values.length) return '';
+        const low = Math.min(...values), high = Math.max(...values);
+        const range = low === high ? money(low) : money(low) + '–' + money(high);
+        const color = title.startsWith('最低') ? ' is-minimum' : '';
+        return '<em class="suggestion-price' + color + '"><small>' + title + '</small>' +
+          range + '<small>' + suffix + '</small></em>';
+      }
+      return amount('price', label) + amount('minimumPrice', '最低售价') || '<small>另行核价</small>';
+    }
+    function renderSuggestions(query) {
+      const matches = matchingEntries(query).slice(0,12);
+      els.suggestions.classList.toggle('show', Boolean(query.trim()) && matches.length > 0);
+      els.suggestions.innerHTML = matches.map((entry,index) =>
+        '<button class="suggestion" type="button" data-index="' + index + '">' +
+        '<span class="suggestion-head"><strong>' + esc(entry.title) + '</strong>' + suggestionPrices(entry) + '</span>' +
+        '<span>' + esc(entry.warehouse) + ' · ' + esc(entry.category) +
+        (entry.aliases.length ? ' · ' + esc(entry.aliases.join(' / ')) : '') + '</span></button>'
+      ).join('');
+      els.suggestions.querySelectorAll('.suggestion').forEach((button) => {
+        button.addEventListener('click', () => {
+          const entry = matches[Number(button.dataset.index)];
+          els.query.value = entry.aliases[0] || entry.title;
+          els.suggestions.classList.remove('show');
+          renderResults([entry]);
+        });
+      });
+    }
     function renderRowPrices(row) {
       if (row.price === '' || row.price === null || row.price === undefined) return '';
       const minimumPrice = row.minimumPrice === '' || row.minimumPrice === null || row.minimumPrice === undefined ? '' : '<b class="minimum-price"><small>最低售价</small>' + esc(money(row.minimumPrice)) + '</b>';
