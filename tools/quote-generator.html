@@ -593,10 +593,9 @@
       accent-color: var(--brand);
     }
 
-    .compact-mode-toggle label {
+    label.compact-mode-toggle {
       margin: 0;
-      font-size: 13px;
-      font-weight: 700;
+      cursor: pointer;
     }
 
     .hidden {
@@ -1585,10 +1584,10 @@
             <p class="section-title">产品信息</p>
             <div class="section-actions">
               <button id="clearQuoteTopBtn" class="secondary clear-mini-button" type="button">清空</button>
-              <div class="compact-mode-toggle">
+              <label class="compact-mode-toggle" for="multiMode">
                 <input id="multiMode" type="checkbox">
-                <label for="multiMode">多产品报价</label>
-              </div>
+                <span>多产品报价</span>
+              </label>
             </div>
           </div>
           <div id="singleProductFields">
@@ -1898,7 +1897,7 @@
   <script src="zhejiang-order-aliases.js?v=20261110-1"></script>
   <script src="best-rates.js?v=20261008-1"></script>
   <script src="freight-gold-core.js?v=20261030-1"></script>
-  <script src="quote-import.js?v=20261020-1"></script>
+  <script src="quote-import.js?v=20261229-1"></script>
   <script>
     const els = {
       multiMode: document.querySelector("#multiMode"),
@@ -2025,21 +2024,11 @@
       return firstDecimal <= 3 ? floor : floor + 1;
     }
 
-    function parseSpec(text) {
-      const normalized = String(text).replace(/×/g, "*").replace(/[xX]/g, "*").replace(/\s/g, "");
-      const match = normalized.match(/(\d+(?:\.\d+)?)\*(\d+(?:\.\d+)?)/);
-      if (!match) return null;
-      let width = Number(match[1]);
-      let height = Number(match[2]);
-      if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) return null;
-      if (width > 20) width = width / 1000;
-      if (height > 20) height = height / 1000;
-      return { width, height };
-    }
+    const { parseSpec } = window.QuoteImport;
 
     function editorFloorHint(name, spec, size, offered, bySheet) {
       if (!size) return "";
-      const thickness = /[x×*]\s*\d+(?:\.\d+)?\s*[x×*]\s*([\d.]+(?:\s*[-~～至—]\s*[\d.]+)?)/i.exec(spec)?.[1];
+      const thickness = spec.split(/[x×＊*]/i)[2]?.trim().match(/^[\d.]+(?:\s*[-~～至—]\s*[\d.]+)?/)?.[0];
       const engraving = findEngraving(name);
       return productData.quoteFloorHint(engraving?.name || name,"",size.width*1000,size.height*1000,thickness,spec,offered,bySheet);
     }
@@ -2047,12 +2036,14 @@
     function formatSpecForQuote(text) {
       const value = String(text).trim();
       if (!value) return "";
-      const compact = value.replace(/×/g, "*").replace(/[xX]/g, "*").replace(/\s/g, "").replace(/(?:毫米|mm)+$/i, "mm");
-      const match = compact.match(/(\d+(?:\.\d+)?)\*(\d+(?:\.\d+)?)/);
-      const hasMm = /mm$/i.test(compact);
-      const looksLikeMillimeters = match && (Number(match[1]) > 20 || Number(match[2]) > 20);
-      if (hasMm || !looksLikeMillimeters) return compact;
-      return `${compact}mm`;
+      const compact = value.replace(/[×＊xX]/g, "*").replace(/\s/g, "")
+        .replace(/(\d)(?:毫米|mm)+/gi, "$1mm");
+      if (!parseSpec(value)) return compact;
+      const normalized = compact.replace(/[\d.,，]+(?:mm?|米)?\*[\d.,，]+/i,
+        pair => pair.replace(/[,，]/g, ""));
+      return normalized.replace(/([\d.]+)\*([\d.]+)(?:\*[\d.]+(?:[-~～至—][\d.]+)?)?(?:mm?|米)?/i,
+        (dimensions, width, height) => Number(width) > 20 && Number(height) > 20 && !/(?:m|米)$/i.test(dimensions)
+          ? dimensions + "mm" : dimensions);
     }
 
     function normalizeLookupText(value) {
@@ -2137,7 +2128,7 @@
       const specs = product ? ningboSpecsForProduct(product) : liujinSpecOptions;
       const shouldShow = product || els.product.value.includes("鎏金板");
       const currentSpec = els.spec.value.trim();
-      const shouldAutoPickOnlySpec = product && specs.length === 1 && currentSpec !== specs[0];
+      const shouldAutoPickOnlySpec = product && !singleSpecTouched && specs.length === 1 && currentSpec !== specs[0];
       els.liujinSpecs.classList.toggle("show", shouldShow);
       renderQuickSpecOptions(specs, specs.includes(currentSpec) ? currentSpec : "");
       if (product && (applyFirstSpec || shouldAutoPickOnlySpec) && specs[0]) {
@@ -2209,11 +2200,26 @@
       return Number(checked.value) / 100;
     }
 
-    function buildNote(hasTax, hasFreight) {
+    function buildNote(hasTax, hasFreight, hasAccessories = false, mixed = false) {
+      const material = hasAccessories ? "此报价包含主材及所列辅料" : "此报价仅是主材，不含辅料";
       const taxText = hasTax ? "含税金" : "不含税金";
-      const freightText = hasFreight ? "含运费" : "不含运费";
-      const freightStatus = hasFreight ? "运费已含" : "运费到付";
-      return `备注：此报价仅是主材，不含辅料，${taxText}，${freightText}；${freightStatus}，送货到楼下，不包搬运和卸货，定制产品一经下定非质量问题不予退换（产品易碎，包装需平放不要竖起，使用前不可淋雨）\n\n（先验货没问题后再签收付运费，如果发现异常拍照和视频发我处理好再收货，签收前的损坏我们来承担，如不验货当着司机面反馈后续发现了损坏物流将不予负责）`;
+      const freight = mixed ? "部分运费已含；仅标注到付的仓需另付运费"
+        : hasFreight ? "含运费" : "不含运费；运费到付";
+      const payment = hasFreight ? "" : "付运费";
+      return `备注：${material}，${taxText}，${freight}，送货到楼下，不包搬运和卸货，定制产品一经下定非质量问题不予退换（产品易碎，包装需平放不要竖起，使用前不可淋雨）\n\n（先验货没问题后再签收${payment}，如果发现异常拍照和视频发我处理好再收货，签收前的损坏我们来承担，如不验货当着司机面反馈后续发现了损坏物流将不予负责）`;
+    }
+
+    function standardQuoteNotes() {
+      const notes = [];
+      for (const tax of [false, true]) {
+        for (const accessories of [false, true]) {
+          notes.push(buildNote(tax, false, accessories), buildNote(tax, true, accessories),
+            buildNote(tax, true, accessories, true));
+        }
+        // Older generated notes repeated the freight status and always mentioned payment.
+        notes.push(buildNote(tax, false).replace("不含运费；运费到付", "含运费；运费已含"));
+      }
+      return notes;
     }
 
     function materialLine(item, index = null) {
@@ -2418,9 +2424,6 @@
       const materialFee = sanSheSiRu(rawMaterial);
       card.querySelector(".multi-original-price-label").textContent = pricingMode === "sheet" ? "原价（元/张，可不填）" : "原价（元/平方，可不填）";
       card.querySelector(".multi-unit-price-label").textContent = pricingMode === "sheet" ? "折扣优惠价（元/张）" : "折扣优惠价（元/平方）";
-      card.querySelector(".multi-spec-tip").textContent = specSize ? `已识别：宽 ${meterText(specSize.width)} 米，高 ${meterText(specSize.height)} 米` : "未识别宽高，请按 1220*3050 或 1.22*3.05 这类格式填写。";
-      card.querySelector(".multi-spec-tip").textContent += editorFloorHint(card.querySelector(".multi-product").value,
-        spec, specSize, card.querySelector(".multi-unit-price").value, pricingMode === "sheet");
       return {
         product: card.querySelector(".multi-product").value.trim(),
         spec,
@@ -2449,12 +2452,13 @@
     }
 
     function normalizeGoldQuoteSpec(spec) {
-        return String(spec || '').replace(/\s+/g, '').replace(/[×xX]/g, '*')
+        return String(spec || '').replace(/\s+/g, '').replace(/[×＊xX]/g, '*')
+            .replace(/(\d)[,，](?=\d{3}(?:\D|$))/g, '$1')
             .replace(/～/g, '~').replace(/毫米/gi, 'mm').toLowerCase();
     }
 
     function goldFreightSpec(spec) {
-      return window.GoldFreightCore.resolveFreightSpec(spec);
+      return window.GoldFreightCore.resolveFreightSpec(normalizeGoldQuoteSpec(spec));
     }
 
     function currentGoldFreightItems(status = {}) {
@@ -2607,8 +2611,6 @@
       els.includeFreight.checked = includeFreight;
       els.originalPriceLabel.textContent = isSheetPricing ? "原价（元/张，可不填）" : "原价（元/平方，可不填）";
       els.unitPriceLabel.textContent = isSheetPricing ? "折扣优惠价（元/张）" : "折扣优惠价（元/平方）";
-      els.specTip.textContent = specSize ? `已识别：宽 ${meterText(specSize.width)} 米，高 ${meterText(specSize.height)} 米` : "未识别宽高，请按 1220*3050 或 1.22*3.05 这类格式填写。";
-      els.specTip.textContent += editorFloorHint(product,spec,specSize,els.unitPrice.value,isSheetPricing);
       const rawMaterial = isSheetPricing ? quantity * unitPrice : (specSize ? specSize.width * specSize.height * quantity * unitPrice : 0);
       const materialFee = sanSheSiRu(rawMaterial);
       const baseTotal = materialFee + boxFee + freightFee;
@@ -2625,7 +2627,7 @@
       if (els.lalamove.checked) lines.push(quoteFreightFeeLine(freightFee));
       else if (includeFreight) lines.push(`运费：${freightFee}元`);
       pushExtraFeeLines(lines, extraFees);
-      lines.push(`总计：${total}元`, "", currentQuoteNote(extraFees.taxFee > 0 || includeTax, includeFreight));
+      lines.push(`总计：${total}元`, "", currentQuoteNote(extraFees.taxFee > 0 || includeTax, includeFreight, extraFees.accessoryFee > 0));
       appendExtra(lines);
       if (!quoteManuallyEdited) els.quote.textContent = lines.join("\n");
       const calcPrefix = isSheetPricing ? "按张材料原价" : "按平方材料原价";
@@ -2667,7 +2669,8 @@
         else if (freightTotal > 0) lines.push(`运费：${freightTotal}元`);
       }
       pushExtraFeeLines(lines, extraFees);
-      lines.push(`总计：${total}元`, "", currentQuoteNote(extraFees.taxFee > 0 || includeTax, freightTotal > 0));
+      const mixedFreight = !sameWarehouse && freightTotal > 0 && products.some(item => !item.freightFee);
+      lines.push(`总计：${total}元`, "", currentQuoteNote(extraFees.taxFee > 0 || includeTax, freightTotal > 0, extraFees.accessoryFee > 0, mixedFreight));
       appendExtra(lines);
       if (!quoteManuallyEdited) els.quote.textContent = lines.join("\n");
       const extraText = extraFeeCalcText(extraFees);
@@ -2679,9 +2682,9 @@
       if (extra && !document.querySelector('#replaceDefaultNote').checked) lines.push("", extra);
     }
 
-    function currentQuoteNote(hasTax, hasFreight) {
+    function currentQuoteNote(hasTax, hasFreight, hasAccessories, mixed) {
         return document.querySelector('#replaceDefaultNote').checked
-            ? els.noteExtra.value.trim() : buildNote(hasTax, hasFreight);
+            ? els.noteExtra.value.trim() : buildNote(hasTax, hasFreight, hasAccessories, mixed);
     }
 
     function quoteBoxFeeLine(amount, number = '') {
@@ -2753,6 +2756,24 @@
       (els.multiMode.checked ? els.multiCalcLine : els.calcLine).textContent = '请补全产品信息后核算总价。';
     }
 
+    function updateSpecHints() {
+      const multi = els.multiMode.checked;
+      const cards = multi ? getProductCards() : [];
+      quoteFields().forEach((row, i) => {
+        const tip = multi ? cards[i].querySelector('.multi-spec-tip') : els.specTip;
+        const spec = row.spec.value.trim();
+        const problem = {};
+        const size = parseSpec(spec, problem);
+        if (!size) {
+          tip.textContent = problem.message || "未识别宽高，请按 1220*3050 或 1.22*3.05 这类格式填写。";
+          return;
+        }
+        const mode = multi ? cards[i].querySelector('input[type="radio"]:checked')?.value : els.pricingMode();
+        tip.textContent = `已识别：宽 ${meterText(size.width)} 米，高 ${meterText(size.height)} 米`
+          + editorFloorHint(row.product.value.trim(), spec, size, row.unitPrice.value, mode === "sheet");
+      });
+    }
+
     function quoteValidationError() {
       const numberError = window.InputValidation.numberError(document.querySelector('.form'));
       if (numberError) return numberError;
@@ -2760,8 +2781,14 @@
       const products = els.multiMode.checked ? getProductCards().map(readProductCard) : [{
         quantity: Number(els.quantity.value), spec: els.spec.value.trim(), pricingMode: els.pricingMode()
       }];
-      const invalidIndex = products.findIndex((item) => item.quantity > 0 && item.pricingMode !== 'sheet' && !parseSpec(item.spec));
-      return invalidIndex < 0 ? '' : `产品${invalidIndex + 1}规格无法识别，不能自动按平方计价。请填写有效尺寸；按片报价请选择按张计价。`;
+      for (const [index, item] of products.entries()) {
+        if (!(item.quantity > 0) || item.pricingMode === 'sheet') continue;
+        const problem = {};
+        if (!parseSpec(item.spec, problem)) {
+          return `产品${index + 1}规格无法识别，不能自动按平方计价。${problem.message || '请填写有效尺寸；按片报价请选择按张计价。'}`;
+        }
+      }
+      return '';
     }
 
     function render() {
@@ -2771,6 +2798,7 @@
       if (els.copyState) els.copyState.textContent = "";
       updateModeUi();
       syncLalamoveFees();
+      updateSpecHints(); // Refresh even when validation skips rendering the quote.
       let error = quoteValidationError();
       if (!error) error = (els.multiMode.checked ? renderMulti() : renderSingle()) || '';
       const validation = document.querySelector('#quoteValidation');
@@ -2927,7 +2955,7 @@
     function parseQuoteImport() {
         clearTimeout(quoteImportTimer);
         quoteImportResult = window.QuoteImport.parse(quoteImportText.value, {
-            standardNotes: [buildNote(false, false), buildNote(false, true), buildNote(true, false), buildNote(true, true)],
+            standardNotes: standardQuoteNotes(),
         });
         const result = quoteImportResult;
         if (!result.ok) {

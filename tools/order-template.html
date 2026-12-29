@@ -4081,6 +4081,17 @@
     function numberedWarehouseName(warehouse) {
       return warehouse.endsWith("仓") ? warehouse : warehouse + "仓";
     }
+    function savedWarehouseSeq(warehouse, month) {
+      try {
+        const saved = JSON.parse(localStorage.getItem(monthSeqKey(warehouse)));
+        const value = saved?.value;
+        if (saved?.month === month && typeof value === "string" &&
+            value.length <= els.warehouseMonthSeq.maxLength && (value === "" || /^\d*[1-9]\d*$/.test(value))) {
+          return value;
+        }
+      } catch { /* storage is optional */ }
+      return null;
+    }
     function syncWarehouseMonth(now = new Date()) {
       const month = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0");
       // Use the actual subwarehouse, but never store a free-text custom warehouse name.
@@ -4088,12 +4099,8 @@
       const field = els.warehouseMonthSeq;
       let draft = monthDrafts.get(warehouse);
       if (draft?.month !== month) {
-        let saved;
-        try { saved = JSON.parse(localStorage.getItem(monthSeqKey(warehouse))); } catch { /* optional */ }
-        const value = saved?.value;
-        const usable = saved?.month === month && typeof value === "string"
-          && value.length <= field.maxLength && (value === "" || /^\d*[1-9]\d*$/.test(value));
-        draft = { warehouse, month, value: usable ? value : "1", rolledOver: Boolean(draft) && !usable };
+        const value = savedWarehouseSeq(warehouse, month);
+        draft = { warehouse, month, value: value ?? "1", rolledOver: Boolean(draft) && value === null };
         monthDrafts.set(warehouse, draft);
       }
       if (activeMonthDraft === draft) return false;
@@ -4111,8 +4118,10 @@
       activeMonthDraft.rolledOver = false;
       if (!field.validity.valid) return;
       const { warehouse, month, value } = activeMonthDraft;
-      try { localStorage.setItem(monthSeqKey(warehouse), JSON.stringify({month, value})); }
-      catch { /* keep working in this page when browser storage is unavailable */ }
+      try {
+        localStorage.setItem(monthSeqKey(warehouse), JSON.stringify({month, value}));
+        activeMonthDraft.localOnly = false;
+      } catch { activeMonthDraft.localOnly = true; }
     }
     function orderWarehouseHeading(warehouse, now = new Date()) {
       const field = els.warehouseMonthSeq;
@@ -4124,7 +4133,6 @@
     function startNextOrder() {
       syncWarehouseMonth();
       const field = els.warehouseMonthSeq;
-      const seq = field.value;
       if (!field.validity.valid) { calculate(); field.focus(); field.reportValidity(); return; }
       const daily = els.orderIndex;
       if (daily && !daily.validity.valid) { calculate(); daily.focus(); daily.reportValidity(); return; }
@@ -4132,14 +4140,20 @@
         daily.focus(); els.formNotice.className = "notice error";
         els.formNotice.textContent = "当日序号已达长度上限，请手动调整后再重置。"; return;
       }
-      if (!activeMonthDraft.rolledOver && seq) {
+      // Editing stays tab-local. Only the next order follows the last explicit save,
+      // including a manual correction downward or an intentionally blank sequence.
+      const { warehouse, month, localOnly, rolledOver } = activeMonthDraft;
+      const saved = localOnly ? null : savedWarehouseSeq(warehouse, month);
+      let seq = saved ?? field.value;
+      if ((!rolledOver || saved !== null) && seq) {
         const next = String(BigInt(seq) + 1n).padStart(seq.length, "0");
         if (next.length > field.maxLength) {
           field.focus(); els.formNotice.className = "notice error";
           els.formNotice.textContent = "月序号已达长度上限，请手动调整后再重置。"; return;
         }
-        field.value = next;
+        seq = next;
       }
+      field.value = seq;
       saveWarehouseSeq();
       resetForNextOrder({ keepWarehouse: true });
     }

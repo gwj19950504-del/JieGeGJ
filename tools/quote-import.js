@@ -23,6 +23,48 @@
         return Math.floor((value - floor) * 10 + 1e-8) <= 3 ? floor : floor + 1;
     }
 
+    // The editor and old quotes must price the exact same complete dimension pair.
+    // Capture entire numeric tokens first: never search for a usable substring of a bad number.
+    function parseSpec(text, problem = {}) {
+        const spec = String(text || '').trim().replace(/[＊×xX]/g, '*')
+            .replace(/，/g, ',').replace(/毫米|mm/gi, 'mm').replace(/米|M/g, 'm');
+        const parts = spec.split('*').map(part => part.trim());
+        if (parts.length < 2) return null;
+        const invalid = message => { problem.message = message; return null; };
+        const onePair = '每个产品只填一组规格；多组尺寸请使用多产品报价，分行填写。';
+        if (parts.length > 3) return invalid(onePair);
+        const first = /([\d.,]+)\s*(mm|m)?$/.exec(parts[0]);
+        const second = /^([\d.,]+)\s*(mm|m)?(.*)$/.exec(parts[1]);
+        if (!first || !second) return invalid('请检查宽高、正负号和单位。');
+        const prefix = parts[0].slice(0, first.index).trim();
+        const rest = second[3].trim();
+        if (parts.length === 3 && (rest || !/^\d/.test(parts[2]))) return invalid(onePair);
+        const materialSeparator = /[\p{L}）)】\]]-$/u.test(prefix);
+        if ((prefix.endsWith('-') && !materialSeparator) || /[\d.,+−－]$|\d[eE]$/.test(prefix) ||
+            /^(?:[\d.,+\-−－]|[a-z]|厘米|分米)/i.test(rest) || /(?:cm|厘米)$/i.test(prefix)) {
+            return invalid('请检查宽高、正负号和单位。');
+        }
+        const numeric = /^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?$/;
+        if (!numeric.test(first[1]) || !numeric.test(second[1])) {
+            return invalid('请核对尺寸中的逗号或小数点，例如 1200*600mm。');
+        }
+        // A lone trailing unit must not shrink a metres-style pair by a factor of 1000.
+        const last = Number(second[1].replace(/,/g, ''));
+        if (!first[2] && ((second[2] === 'mm' && last <= 20 && last > 0) ||
+            (second[2] === 'm' && last > 20))) {
+            return invalid('宽高与末尾单位不一致，请分别写明单位，如 1200mm*600mm 或 1.2m*0.6m。');
+        }
+        function metres(match) {
+            const n = Number(match[1].replace(/,/g, ''));
+            return match[2] === 'mm' || (!match[2] && n > 20) ? n / 1000 : n;
+        }
+        const width = metres(first), height = metres(second);
+        if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
+            return invalid('宽度和高度必须大于 0。');
+        }
+        return { width, height };
+    }
+
     function parseAmount(value) {
         const match = compact(value).match(new RegExp(`^(${numberPattern})元?$`));
         return match && Number.isFinite(Number(match[1])) ? Number(match[1]) : null;
@@ -170,16 +212,14 @@
             }
             let rawMaterial = Number(item.quantity) * Number(item.unitPrice);
             if (item.pricingMode === 'area') {
-                // Match the quote form's parseSpec semantics, including its mm/metre threshold.
-                const dimensions = item.spec.replace(/\s/g, '').match(/(\d+(?:\.\d+)?)\*(\d+(?:\.\d+)?)/);
-                if (!dimensions || Number(dimensions[1]) <= 0 || Number(dimensions[2]) <= 0) {
-                    errors.push(`产品${index + 1}规格无法按平方计价。`);
+                const problem = {};
+                const dimensions = parseSpec(item.spec, problem);
+                if (!dimensions) {
+                    errors.push(`产品${index + 1}规格无法按平方计价。${problem.message || ''}`);
                 } else {
-                    const width = Number(dimensions[1]) / (Number(dimensions[1]) > 20 ? 1000 : 1);
-                    const height = Number(dimensions[2]) / (Number(dimensions[2]) > 20 ? 1000 : 1);
-                    rawMaterial *= width * height;
-                    // Formula dimensions are display-rounded to two decimals by the existing generator.
-                    const expected = `${Number(width.toFixed(2))}*${Number(height.toFixed(2))}`;
+                    const { width, height } = dimensions;
+                    rawMaterial = width * height * item.quantity * item.unitPrice;
+                    const expected = `${Number(width.toPrecision(15))}*${Number(height.toPrecision(15))}`;
                     if (record.dimensions && !record.dimensions.startsWith(`${expected}平`) &&
                         !record.dimensions.startsWith(`${expected}㎡`)) {
                         warnings.push(`产品${index + 1}公式宽高与规格显示不一致，将按规格重新计算。`);
@@ -254,7 +294,7 @@
         }
         if (matchedNote) {
             const hasFreight = feeTargets.some(item => item.freightFee > 0);
-            const noteHasFreight = !/不含运费/.test(note) && /含运费/.test(note);
+            const noteHasFreight = !/不含运费/.test(note) && /含运费|部分运费已含/.test(note);
             if (noteHasFreight !== hasFreight) warnings.push('原文备注的含运费说明与费用不一致，将按费用重新生成默认备注。');
             if (/不含税金/.test(note) && state.fees.manualTaxFee > 0) {
                 warnings.push('原文备注写不含税金，但有税金金额，将按含税重新生成默认备注。');
@@ -285,7 +325,7 @@
             state, products, sourceTotal, computedTotal };
     }
 
-    const api = { parse };
+    const api = { parse, parseSpec };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     root.QuoteImport = api;
 })(typeof window !== 'undefined' ? window : globalThis);
