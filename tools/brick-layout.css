@@ -12,7 +12,7 @@ h1,h2,h3,p { margin: 0; }
 .brick-settings label { display: block; }
 .brick-settings label span { color: #62626b; font-size: 12px; font-weight: 400; }
 .brick-settings input { display: block; margin-top: 7px; }
-body.apple-ui[data-page="brick-layout"] .brick-input-pair input { font-size: 14px !important; padding-inline: 7px !important; font-variant-numeric: tabular-nums; appearance: textfield; }
+body.apple-ui[data-page="brick-layout"] .brick-input-pair input { font-size: 16px !important; padding-inline: 7px !important; font-variant-numeric: tabular-nums; appearance: textfield; }
 .brick-input-pair input::-webkit-inner-spin-button,.brick-input-pair input::-webkit-outer-spin-button { appearance: none; margin: 0; }
 .gap-field { margin-top: 16px; }
 .brick-settings .hint { margin-top: 10px; }

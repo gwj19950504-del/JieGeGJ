@@ -4,6 +4,25 @@
   const byId = id => document.getElementById(id);
   const nextButtons = document.querySelectorAll('[data-next-application]');
   const ledgerKey = 'jiege.invoice-preview.monthly-sequence.v1';
+  const sequenceHelp = byId('sequenceHelpBtn');
+  sequenceHelp.addEventListener('click', () => {
+    sequenceHelp.setAttribute('aria-expanded', String(sequenceHelp.getAttribute('aria-expanded') !== 'true'));
+  });
+
+  // 同一套归属字段随断点移动，让键盘、读屏和视觉顺序一致，保留已填内容及监听器。
+  const compact = window.matchMedia('(max-width: 760px)');
+  const affiliations = document.querySelector('.attribution-options');
+  const contextFields = byId('orderContextFields');
+  function arrangeCustomerFields() {
+    if (compact.matches) {
+      byId('customerRawHint').after(affiliations, contextFields);
+    } else if (!affiliations.closest('.customer-heading')) {
+      byId('demoBtn').before(affiliations);
+      document.querySelector('.customer-heading').after(contextFields);
+    }
+  }
+  compact.addEventListener('change', arrangeCustomerFields);
+  arrangeCustomerFields();
   let mode = 'individual';
   let committed = null;
   let copyBusy = false;
@@ -60,6 +79,7 @@
     const built = core.build(state);
     byId('sellerName').textContent = core.individuals[state.individual].name;
     byId('individualFields').hidden = mode !== 'individual';
+    sequenceHelp.hidden = mode !== 'individual';
     byId('companyFields').hidden = mode !== 'company';
     for (const [id, selected] of [['individualMode', mode === 'individual'], ['companyMode', mode === 'company']]) {
       byId(id).classList.toggle('active', selected);
@@ -133,6 +153,7 @@
         }
         if (needsNumber) {
           committed = { month: state.month, sequence: Number(state.sequence), individual: state.individual };
+          sequenceHelp.setAttribute('aria-expanded', 'true');
           try { localStorage.setItem(ledgerKey, JSON.stringify(updatedLedger)); }
           catch (_) {
             storageError = '文字已复制，但编号未能保存。请人工记录本单编号，暂勿继续自动编号。';

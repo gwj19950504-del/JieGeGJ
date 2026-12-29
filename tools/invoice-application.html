@@ -6,7 +6,7 @@
   <meta name="invoice-build" content="20261207-1">
   <link rel="icon" href="data:,">
   <title>开票申请 · 杰哥工具</title>
-  <link rel="stylesheet" href="apple-ui.css?v=20261027-2">
+  <link rel="stylesheet" href="apple-ui.css?v=20261229-2">
   <link rel="stylesheet" href="invoice.css?v=20261207-1">
 </head>
 <body class="apple-ui" data-page="invoice-application">
@@ -19,7 +19,10 @@
     <div class="invoice-layout">
       <section class="panel form-panel" aria-label="开票申请填写区">
         <section class="form-section">
-          <div class="section-heading"><span class="step">01</span><h2>开票主体</h2></div>
+          <div class="section-heading">
+            <span class="step">01</span><h2>开票主体</h2>
+            <button type="button" id="sequenceHelpBtn" class="compact-help" style="display:none" aria-controls="sequenceHint" aria-expanded="false">流水号可校正</button>
+          </div>
           <div class="segmented mode-tabs" aria-label="开票类别">
             <button type="button" class="active" id="individualMode" aria-pressed="true">个体户开票 <small>普票</small></button>
             <button type="button" id="companyMode" aria-pressed="false">公司开票 <small>普票 / 专票</small></button>
@@ -103,6 +106,6 @@
     </div>
   </main>
   <script src="invoice-core.js?v=20261029-1"></script>
-  <script src="invoice-app.js?v=20261207-1&amp;build=20261227-1"></script>
+  <script src="invoice-app.js?v=20261229-2"></script>
 </body>
 </html>

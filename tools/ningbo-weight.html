@@ -1082,7 +1082,7 @@
     }
 
 </style>
-  <link rel="stylesheet" href="apple-ui.css?v=20261027-2">
+  <link rel="stylesheet" href="apple-ui.css?v=20261229-2">
 </head>
 <body class="apple-ui" data-page="ningbo-weight">
   <header>
@@ -1166,6 +1166,7 @@
           <label>宁波运费询价模板</label>
           <div id="freightOutput" class="freight-output">请选择产品、规格并填写数量和地址。</div>
         </div>
+        <p id="freightSelection" style="display:none" aria-live="polite"></p>
         <div class="actions">
           <button class="copy" id="copyFreight">复制运费询价模板</button>
           <button class="copy secondary" id="clearAddress">清空地址</button>
@@ -2208,6 +2209,7 @@
       resetBtn: document.querySelector("#resetBtn"),
       address: document.querySelector("#address"),
       freightOutput: document.querySelector("#freightOutput"),
+      freightSelection: document.querySelector("#freightSelection"),
       copyFreight: document.querySelector("#copyFreight"),
       clearAddress: document.querySelector("#clearAddress"),
       addShipmentItem: document.querySelector("#addShipmentItem"),
@@ -2511,6 +2513,11 @@
       const crate = calculation?.crate || null;
 
       els.currentName.textContent = selectedProduct.name;
+      // 跟随实际参与合装的明细，不把搜索框里的候选当成本次询价产品。
+      const selection = calculation
+        ? "当前按 " + calculation.items.map(item => `${item.name} · ${item.spec} × ${item.qty} 张`).join("、") + " 计算"
+        : `当前选中：${selectedProduct.name} · 请核对规格和张数`;
+      if (els.freightSelection.textContent !== selection) els.freightSelection.textContent = selection;
       const selectedProfile = sizeProfile(selectedProduct, selectedSize);
       const missingManualParameters = qty > 0 && (kgPerSqm <= 0 || crateThickness <= 0);
       els.currentMeta.innerHTML = selectedProduct.unsupported
