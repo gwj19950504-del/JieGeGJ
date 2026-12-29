@@ -1450,7 +1450,7 @@
     }
 
 </style>
-  <link rel="stylesheet" href="apple-ui.css?v=20261229-2">
+  <link rel="stylesheet" href="apple-ui.css?v=20261229-3">
 </head>
 <body class="apple-ui" data-page="freight-gold">
   <main>
@@ -1850,16 +1850,6 @@
     els.copyBtn.addEventListener("click", () => copyFreightText(els.copyBtn, els.result));
     els.copyBestBtn.addEventListener("click", () => copyFreightText(els.copyBestBtn, els.bestQuote));
 
-    function preventNumberInputWheelChange() {
-      document.addEventListener("wheel", (event) => {
-        const active = document.activeElement;
-        if (!(active instanceof HTMLInputElement) || active.type !== "number") return;
-        active.blur();
-        event.preventDefault();
-      }, { passive: false, capture: true });
-    }
-
-    preventNumberInputWheelChange();
     renderItems();
     calculate();
   </script>

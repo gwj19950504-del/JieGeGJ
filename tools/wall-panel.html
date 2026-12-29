@@ -957,7 +957,7 @@
       overflow-wrap: anywhere;
     }
 </style>
-  <link rel="stylesheet" href="apple-ui.css?v=20261229-2">
+  <link rel="stylesheet" href="apple-ui.css?v=20261229-3">
 </head>
 <body class="apple-ui" data-page="wall-panel">
   <div class="app">
@@ -2525,17 +2525,7 @@
     els.resetAll.addEventListener("click", resetAllWalls);
     els.loadExample.addEventListener("click", loadExampleWalls);
 
-    function preventNumberInputWheelChange() {
-      document.addEventListener("wheel", (event) => {
-        const active = document.activeElement;
-        if (!(active instanceof HTMLInputElement) || active.type !== "number") return;
-        active.blur();
-        event.preventDefault();
-      }, { passive: false, capture: true });
-    }
-
     window.WallPanelMath = { distribute };
-    preventNumberInputWheelChange();
     syncJointGapControl();
     refresh();
   </script>

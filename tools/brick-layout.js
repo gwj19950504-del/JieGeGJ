@@ -356,12 +356,6 @@
 
     document.getElementById('brickForm').addEventListener('submit', (event) => event.preventDefault());
     fields.forEach((field) => field.addEventListener('input', update));
-    document.addEventListener('wheel', (event) => {
-        if (fields.includes(document.activeElement)) {
-            document.activeElement.blur();
-            event.preventDefault();
-        }
-    }, { passive: false, capture: true });
     document.getElementById('swapBrick').addEventListener('click', () => {
         const previousWidth = fields[0].value;
         fields[0].value = fields[1].value;

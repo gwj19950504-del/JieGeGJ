@@ -2484,7 +2484,7 @@
     #orderHistory .history-actions > * { min-width:0; flex:1 1 150px; }
     #orderHistoryProblem { color:#994406; }
 </style>
-  <link rel="stylesheet" href="apple-ui.css?v=20261229-2">
+  <link rel="stylesheet" href="apple-ui.css?v=20261229-3">
 </head>
 <body class="apple-ui" data-page="order-template">
   <main>
@@ -7741,16 +7741,6 @@
 
     els.leifanPresetBtn.addEventListener("click", fillLeifanPreset);
 
-    function preventNumberInputWheelChange() {
-      document.addEventListener("wheel", (event) => {
-        const active = document.activeElement;
-        if (!(active instanceof HTMLInputElement) || active.type !== "number") return;
-        active.blur();
-        event.preventDefault();
-      }, { passive: false, capture: true });
-    }
-
-    preventNumberInputWheelChange();
 
     els.copyBtn.addEventListener("click", async () => {
       calculate();

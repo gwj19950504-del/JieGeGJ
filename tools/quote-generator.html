@@ -1565,7 +1565,7 @@
     }
 
 </style>
-  <link rel="stylesheet" href="apple-ui.css?v=20261229-2">
+  <link rel="stylesheet" href="apple-ui.css?v=20261229-3">
 </head>
 <body class="apple-ui" data-page="quote-generator">
   <main>
@@ -3210,16 +3210,6 @@
       if (event.target.closest(".delete-history")) { writeHistory(items.filter((entry) => entry.id !== item.id)); renderHistory(); return; }
       if (event.target.closest(".load-history")) { clearQuoteImportUndo(); clearQuoteImport(); applyState(item.state); els.quote.textContent = item.quote; setQuoteManualMode(true); render(); hideHistory(); }
     });
-    function preventNumberInputWheelChange() {
-      document.addEventListener("wheel", (event) => {
-        const active = document.activeElement;
-        if (!(active instanceof HTMLInputElement) || active.type !== "number") return;
-        active.blur();
-        event.preventDefault();
-      }, { passive: false, capture: true });
-    }
-
-    preventNumberInputWheelChange();
     addProduct(emptyQuoteProduct());
     addProduct(emptyQuoteProduct());
     syncQuickSpec();

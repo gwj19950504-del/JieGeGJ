@@ -1,5 +1,18 @@
 /* 杰哥工具 5.1 · shared presentation layer. No pricing or drawing rules. */
 @media screen {
+  /* 表格报价没有 .apple-ui；所有子页和新增行都保留原生数字输入和校验。
+     移除步进按钮的布局盒，避免滚轮/触控板改值；不拦截页面滚动。 */
+  input[type="number"] {
+    -moz-appearance: textfield;
+    appearance: textfield;
+  }
+  input[type="number"]::-webkit-inner-spin-button,
+  input[type="number"]::-webkit-outer-spin-button {
+    display: none;
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
   :root {
     --apple-bg: #f5f5f7;
     --apple-surface: #ffffff;
