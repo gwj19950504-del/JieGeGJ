@@ -1120,7 +1120,10 @@
       }
     }
     let quickWords = loadQuickWords();
-    function saveQuickWords() { localStorage.setItem('quickPriceTags', JSON.stringify(quickWords)); }
+    function saveQuickWords() {
+      try { localStorage.setItem('quickPriceTags', JSON.stringify(quickWords)); }
+      catch { /* 本机存储不可用时，仅在本页调整顺序。 */ }
+    }
     function renderQuickTags() {
       els.quickTags.innerHTML = quickWords.map((word, index) => '<button class="tag-btn" type="button" draggable="true" data-index="' + index + '">' + esc(word) + '</button>').join('');
       els.quickTags.querySelectorAll('.tag-btn').forEach((button) => {
@@ -1138,14 +1141,19 @@
           event.dataTransfer.effectAllowed = 'move';
           event.dataTransfer.setData('text/plain', button.dataset.index);
         });
-        button.addEventListener('dragend', () => button.classList.remove('dragging'));
+        button.addEventListener('dragend', () => {
+          button.classList.remove('dragging');
+          didDrag = false;
+        });
         button.addEventListener('dragover', (event) => {
           event.preventDefault();
           event.dataTransfer.dropEffect = 'move';
         });
         button.addEventListener('drop', (event) => {
           event.preventDefault();
-          const from = Number(event.dataTransfer.getData('text/plain'));
+          const source = els.quickTags.querySelector('.tag-btn.dragging');
+          if (!source) return;
+          const from = Number(source.dataset.index);
           const to = Number(button.dataset.index);
           if (!Number.isInteger(from) || !Number.isInteger(to) || from === to) return;
           const [word] = quickWords.splice(from, 1);
