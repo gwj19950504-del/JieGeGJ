@@ -1078,6 +1078,17 @@
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
+    @media screen {
+      #paymentChannelGroup .option span {
+        padding: 8px 2px !important;
+        font-size: 13px !important;
+        text-wrap: balance;
+      }
+    }
+    @media screen and (min-width: 375px) {
+      #paymentChannelGroup { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
     .payment-panel .option {
       min-width: 0;
     }
@@ -3170,6 +3181,7 @@
                   <label class="option compact"><input type="radio" name="paymentChannel" value="TM绿活材料美学馆旗舰店"><span>TM绿活材料美学馆旗舰店</span></label>
                   <label class="option compact"><input type="radio" name="paymentChannel" value="DY"><span>DY</span></label>
                   <label class="option compact"><input type="radio" name="paymentChannel" value="抖店（DYQC）"><span>抖店（DYQC）</span></label>
+                  <label class="option compact"><input type="radio" name="paymentChannel" value="TB-MM新材馆"><span>TB-MM新材馆</span></label>
                 </div>
               </div>
               <div class="payment-override">
