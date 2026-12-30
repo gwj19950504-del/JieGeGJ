@@ -55,7 +55,7 @@
                 if (input) input.value = next[key];
             });
             const preset = card.querySelector('[data-preset]');
-            if (preset) preset.value = [next.width,next.height,next.thickness].join();
+            if (preset) preset.value = presetValue(next);
         }
         return match;
     }
@@ -68,6 +68,10 @@
             product.width,product.height,product.thickness,product.name,product.price,product.mode!=='area');
     }
     const quickSizes = [[1200,600,6],[1220,2440,6],[1220,3050,6],[1200,2440,2],[1200,3000,2]];
+    function presetValue(product) {
+        const value = [product.width, product.height, product.thickness].join();
+        return quickSizes.some(size => size.join() === value) ? value : '';
+    }
     const dateNow = () => { const d = new Date(); return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'); };
     const newProduct = () => ({ category:'', name:'', width:'', height:'', thickness:'', qty:'', original:'', price:'',
         mode:'area', model:'', note:'', image:'', warehouse:'', box:'', freight:'' });
@@ -381,8 +385,11 @@
             if (field) {field.closest('label')?.querySelector('small')?.remove();field.querySelector('span')?.remove();field.classList.remove('ocr-label-field');}
         }
         if(!e.isComposing && ['name','category','warehouse'].includes(el.dataset.p)) applyEngravingProduct(p,c);
-        if(['width','height','thickness'].includes(el.dataset.p)) engravingAutoDimensions.delete(p);
-        if(['width','height','thickness'].includes(el.dataset.p)){c.querySelector('[data-preset]').value=[p.width,p.height,p.thickness].join();}update();
+        if (['width','height','thickness'].includes(el.dataset.p)) {
+            engravingAutoDimensions.delete(p);
+            c.querySelector('[data-preset]').value = presetValue(p);
+        }
+        update();
     });
     $('products').addEventListener('click',e=>{
         const btn=e.target.closest('button');if(!btn)return;
