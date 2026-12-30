@@ -81,6 +81,11 @@
     .price-grid { gap:12px; padding:16px; }
     .price-row { min-height:72px; border-radius:18px; padding:14px; }
     @media (max-width:760px) { main{width:min(100% - 18px,1180px);} .search-panel{padding:16px;} input{font-size:19px;} }
+    /* 横屏时主站导航也占用高度，不能让整个快捷词区盖住结果。 */
+    @media (max-height:600px) {
+      .search-panel { position:relative; top:auto; }
+      body.apple-ui #suggestions { max-height:min(320px,60vh); }
+    }
   
 
     /* Codex / ChatGPT unified tool theme. Keep one accent color only. */
