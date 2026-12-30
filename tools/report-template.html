@@ -470,6 +470,13 @@
       line-height: 1.8;
       white-space: pre-wrap;
     }
+    #reportConflict:not([hidden]) {
+      display:flex;
+      flex-wrap:wrap;
+      gap:8px;
+      padding:0 16px 12px;
+    }
+    #reportConflict button { flex:1 1 130px; }
 
     .address-row {
       display: grid;
@@ -1355,6 +1362,10 @@
             <button class="btn secondary" id="resetSide" type="button">重置</button>
           </div>
         </div>
+        <div id="reportConflict" hidden>
+          <button class="btn secondary" id="keepReportText" type="button">保留当前正文</button>
+          <button class="btn" id="rebuildReportText" type="button">按表单重写全文</button>
+        </div>
         <textarea id="output" aria-label="生成报备信息" spellcheck="false"></textarea>
       </section>
     </div>
@@ -1918,7 +1929,29 @@
         Boolean(codeIssue || missing.length), Boolean(codeIssue));
     }
 
-    function buildReport() {
+    let previousReportRows = null;
+    function mergeReportText(previous, rows, text) {
+      if (!previous || text === previous.join("\n")) return rows.join("\n");
+      // 只替换仍能唯一匹配的旧整行（项目情况可能跨行），不碰手写附注。
+      const original = "\n" + text + "\n";
+      const changes = [];
+      for (let i = 0; i < rows.length; i++) {
+        if (rows[i] === previous[i]) continue;
+        const needle = "\n" + previous[i] + "\n";
+        const start = original.indexOf(needle);
+        if (start < 0 || start !== original.lastIndexOf(needle)) return null;
+        changes.push({ start, end: start + previous[i].length, value: rows[i] });
+      }
+      let boundary = text.length;
+      for (const { start, end, value } of changes.sort((a, b) => b.start - a.start)) {
+        if (end > boundary) return null;
+        text = text.slice(0, start) + value + text.slice(end);
+        boundary = start;
+      }
+      return text;
+    }
+
+    function buildReport(choice) {
       const address = formatAddress(trimValue("#address")).text;
       const identitiesResult = selectedIdentities();
 
@@ -1935,7 +1968,17 @@
         line("项目情况", selectedSituation())
       ];
 
-      output.value = rows.join("\n");
+      const next = choice === "form" ? rows.join("\n") : choice === "text" ? output.value
+        : mergeReportText(previousReportRows, rows, output.value);
+      const conflict = next === null;
+      $("#reportConflict").hidden = !conflict;
+      $("#copyTop").disabled = $("#copyBtn").disabled = conflict;
+      if (conflict) {
+        setReportFeedback("手改正文与表单有冲突，请在「生成报备信息」选定内容后再复制。", true, true);
+        return;
+      }
+      previousReportRows = rows;
+      if (output.value !== next) output.value = next;
     }
 
     function updateSituationFields() {
@@ -1956,10 +1999,16 @@
       buildIdentityEditors();
       updateSituationFields();
       updateAddressMatch();
-      buildReport();
+      buildReport("form");
     }
 
+    $("#keepReportText").addEventListener("click", () => buildReport("text"));
+    $("#rebuildReportText").addEventListener("click", () => buildReport("form"));
     output.addEventListener("input", () => {
+      if (!$("#reportConflict").hidden) {
+        buildReport();
+        return;
+      }
       reportRevision++;
       setReportFeedback("报备文字已手动编辑，复制将使用当前内容。", false, false);
     });
