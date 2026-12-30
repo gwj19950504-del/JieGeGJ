@@ -1053,6 +1053,11 @@
       }
       return amount('price', label) + amount('minimumPrice', '最低售价') || '<small>另行核价</small>';
     }
+    function revealNewSearch() {
+      // 搜索栏吸顶时，让新结果从首项开始；“加载更多”不调用这里。
+      const bottom = document.querySelector('.topbar').getBoundingClientRect().bottom;
+      if (bottom < 0) window.scrollBy({ top: bottom, behavior: 'instant' });
+    }
     function renderSuggestions(query) {
       const matches = matchingEntries(query).slice(0,12);
       els.suggestions.classList.toggle('show', Boolean(query.trim()) && matches.length > 0);
@@ -1062,12 +1067,14 @@
         '<span>' + esc(entry.warehouse) + ' · ' + esc(entry.category) +
         (entry.aliases.length ? ' · ' + esc(entry.aliases.join(' / ')) : '') + '</span></button>'
       ).join('');
+      els.suggestions.scrollTop = 0;
       els.suggestions.querySelectorAll('.suggestion').forEach((button) => {
         button.addEventListener('click', () => {
           const entry = matches[Number(button.dataset.index)];
           els.query.value = entry.aliases[0] || entry.title;
           els.suggestions.classList.remove('show');
           renderResults([entry]);
+          revealNewSearch();
         });
       });
     }
@@ -1086,7 +1093,16 @@
         document.querySelector('#loadMoreResults').addEventListener('click', () => renderSearchPage(entries, visible + 20));
       }
     }
-    function searchNow() { const q = els.query.value.trim(); renderSuggestions(q); if (!q) { els.results.innerHTML = '<div class="panel empty">输入关键词后显示价格。鎏金板同时显示底价与最低售价，其他产品保持原有价格展示。</div>'; return; } renderSearchPage(matchingEntries(q)); }
+    function searchNow() {
+      const q = els.query.value.trim();
+      renderSuggestions(q);
+      if (!q) {
+        els.results.innerHTML = '<div class="panel empty">输入关键词后显示价格。鎏金板同时显示底价与最低售价，其他产品保持原有价格展示。</div>';
+        return;
+      }
+      renderSearchPage(matchingEntries(q));
+      revealNewSearch();
+    }
     els.query.addEventListener('keydown', event => {
       if (event.isComposing || event.keyCode === 229 || !['Enter','Escape'].includes(event.key)) return;
       event.preventDefault();
