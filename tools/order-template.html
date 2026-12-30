@@ -1090,6 +1090,13 @@
       overflow-wrap: anywhere;
     }
 
+    /* 窄屏三列给六字账户名留足宽度，保留原字号和点击高度。 */
+    @media screen and (max-width: 350px) {
+      body.apple-ui[data-page="order-template"] .payment-panel #paymentMethodGroup .option span {
+        padding-inline: 1px !important;
+      }
+    }
+
     .payment-override {
       grid-column: 1 / -1;
     }
@@ -3140,6 +3147,7 @@
                 <div class="option-row payment-method-options" id="paymentMethodGroup">
                   <label class="option compact"><input type="radio" name="paymentMethod" value="微信"><span>微信</span></label>
                   <label class="option compact"><input type="radio" name="paymentMethod" value="支付宝"><span>支付宝</span></label>
+                  <label class="option compact"><input type="radio" name="paymentMethod" value="JG支付宝"><span>JG支付宝</span></label>
                   <label class="option compact"><input type="radio" name="paymentMethod" value="绿活支付宝"><span>绿活支付宝</span></label>
                   <label class="option compact"><input type="radio" name="paymentMethod" value="ZMM支付宝"><span>ZMM支付宝</span></label>
                   <label class="option compact"><input type="radio" name="paymentMethod" value="ZMM农行"><span>ZMM农行</span></label>
