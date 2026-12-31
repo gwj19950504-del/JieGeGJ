@@ -4365,27 +4365,56 @@
       calculate();
     }
 
+    const paymentMethods = Array.from(document.querySelectorAll("input[name='paymentMethod']"));
+    const paymentChannels = Array.from(document.querySelectorAll("input[name='paymentChannel']"));
+
+    function markPaymentChoices(method, channel) {
+      paymentMethods.forEach(input => { input.checked = input.value === method; });
+      paymentChannels.forEach(input => { input.checked = input.value === channel; });
+    }
+
     function setPaymentChoice(method, channel) {
-      document.querySelectorAll("input[name='paymentMethod']").forEach((input) => {
-        input.checked = input.value === method;
-      });
-      document.querySelectorAll("input[name='paymentChannel']").forEach((input) => {
-        input.checked = input.value === channel;
-      });
+      markPaymentChoices(method, channel);
       syncPaymentFromChoices();
     }
 
     function clearPaymentChoice() {
-      document.querySelectorAll("input[name='paymentMethod'], input[name='paymentChannel']").forEach((input) => {
-        input.checked = false;
-      });
+      markPaymentChoices("", "");
       els.payment.value = "";
     }
 
-    function usesTmAlipayDeduction() {
-      const paymentText = String(els.payment.value || "")
+    function normalizedPaymentText() {
+      return String(els.payment.value || "")
         .replace(/[－—]/g, "-")
         .replace(/\s+/g, "");
+    }
+
+    // 手填和旧单以原文为准。只去掉已知付款方式的前缀，保留渠道内的连字符。
+    function readPaymentChoices() {
+      const text = normalizedPaymentText();
+      const method = paymentMethods.find(({value}) => text === value || text.startsWith(value + "-"))?.value || "";
+      const rest = method ? text.slice(method.length + 1) : text;
+      const channel = paymentChannels.find(({value}) => rest === value)?.value || "";
+      return { method, channel, custom: text !== [method, channel].filter(Boolean).join("-") };
+    }
+
+    function syncChoicesFromPayment() {
+      const { method, channel } = readPaymentChoices();
+      markPaymentChoices(method, channel);
+    }
+
+    function changePaymentChoice({target}) {
+      const { method, channel, custom } = readPaymentChoices();
+      if (custom && !window.confirm("付款方式含自定义内容，确定用按钮选择替换吗？取消可保留原文。")) {
+        markPaymentChoices(method, channel);
+        return;
+      }
+      if (target.name === "paymentMethod") setPaymentChoice(target.value, channel);
+      else setPaymentChoice(method, target.value);
+    }
+
+    function usesTmAlipayDeduction() {
+      const paymentText = normalizedPaymentText();
       return /^支付宝-TM绿活材料美学馆旗舰店(?:[（(]\d+[）)])?$/.test(paymentText);
     }
 
@@ -7668,9 +7697,10 @@
     document.querySelectorAll("input[name='xCode']").forEach((input) => input.addEventListener("change", calculate));
 
     document.querySelectorAll("input[name='freightPay']").forEach((input) => input.addEventListener("change", changeFreightPayment));
-    document.querySelectorAll("input[name='paymentMethod'], input[name='paymentChannel']").forEach((input) => input.addEventListener("change", syncPaymentFromChoices));
+    [...paymentMethods, ...paymentChannels].forEach(input => input.addEventListener("change", changePaymentChoice));
     els.payment.addEventListener("input", () => {
       manualResultMode = false;
+      syncChoicesFromPayment();
     });
     els.normalTaxAuto.addEventListener("change", () => {
       if (els.normalTaxAuto.checked) els.specialTaxAuto.checked = false;
@@ -7835,7 +7865,7 @@
     els.fillNingboBtn.addEventListener("click", fillNingboDemo);
     els.fillSongnuoBtn.addEventListener("click", fillSongnuoDemo);
   </script>
-  <script src="order-import-app.js?v=20261227-1"></script>
+  <script src="order-import-app.js?v=20261231-1"></script>
   <script src="order-history.js?v=20261222-2"></script>
 </body>
 </html>

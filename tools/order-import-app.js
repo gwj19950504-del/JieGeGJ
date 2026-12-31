@@ -257,12 +257,8 @@
       if(state.fees.crateFeeLabel) els.crateFee.dataset.ningboPackagingImportedLabel=state.fees.crateFeeLabel;
     }
     setValue(els.totalAmount,state.total);
-    clearPaymentChoice();
-    // Keep the exact original payment text; choose matching controls only for convenience.
-    const methods=Array.from(document.querySelectorAll('input[name="paymentMethod"]')).sort((a,b)=>b.value.length-a.value.length);
-    const method=methods.find(node=>state.payment===node.value || state.payment.startsWith(node.value+'-'));
-    if(method) { method.checked=true; const channel=radio('paymentChannel',state.payment.slice(method.value.length+1));if(channel)channel.checked=true; }
     setValue(els.payment,state.payment);
+    syncChoicesFromPayment();
     if(state.deposit) {els.depositEnabled.checked=state.total!==null;setValue(els.depositAmount,state.deposit.amount);}
     if(state.allocation) {els.allocationEnabled.checked=true;setValue(els.allocationText,state.allocation);}
     syncRemarkPresetAvailability();
