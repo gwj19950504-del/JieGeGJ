@@ -81,7 +81,11 @@
     .price-grid { gap:12px; padding:16px; }
     .price-row { min-height:72px; border-radius:18px; padding:14px; }
     @media (max-width:760px) { main{width:min(100% - 18px,1180px);} .search-panel{padding:16px;} input{font-size:19px;} }
-    /* 横屏时主站导航也占用高度，不能让整个快捷词区盖住结果。 */
+    /* 手机竖屏的多行快捷词也要随页滚动，不能只按高度判断。 */
+    @media (max-width:920px) {
+      .search-panel { position:relative; top:auto; }
+    }
+    /* 矮窗口和横屏同时限制候选列表高度。 */
     @media (max-height:600px) {
       .search-panel { position:relative; top:auto; }
       body.apple-ui #suggestions { max-height:min(320px,60vh); }
@@ -1058,6 +1062,16 @@
       const bottom = document.querySelector('.topbar').getBoundingClientRect().bottom;
       if (bottom < 0) window.scrollBy({ top: bottom, behavior: 'instant' });
     }
+    function searchIsSticky() {
+      return getComputedStyle(els.query.closest('.search-panel')).position === 'sticky';
+    }
+    function showSelectedResults() {
+      els.suggestions.classList.remove('show');
+      if (searchIsSticky()) return revealNewSearch();
+      els.query.blur();
+      // 只滚动查价子页，不带动外层工具导航。
+      window.scrollBy({ top: els.results.getBoundingClientRect().top - 12, behavior: 'instant' });
+    }
     function renderSuggestions(query) {
       const matches = matchingEntries(query).slice(0,12);
       els.suggestions.classList.toggle('show', Boolean(query.trim()) && matches.length > 0);
@@ -1072,9 +1086,8 @@
         button.addEventListener('click', () => {
           const entry = matches[Number(button.dataset.index)];
           els.query.value = entry.aliases[0] || entry.title;
-          els.suggestions.classList.remove('show');
           renderResults([entry]);
-          revealNewSearch();
+          showSelectedResults();
         });
       });
     }
@@ -1106,8 +1119,10 @@
     els.query.addEventListener('keydown', event => {
       if (event.isComposing || event.keyCode === 229 || !['Enter','Escape'].includes(event.key)) return;
       event.preventDefault();
-      els.suggestions.classList.remove('show');
-      if (event.key === 'Enter') els.query.blur();
+      if (event.key === 'Enter') {
+        els.query.blur();
+        if (els.query.value.trim()) showSelectedResults();
+      } else els.suggestions.classList.remove('show');
     });
     els.query.addEventListener('input', searchNow); els.query.addEventListener('focus', () => renderSuggestions(els.query.value)); els.clearSearchBtn.addEventListener('click', () => { els.query.value = ''; els.suggestions.classList.remove('show'); searchNow(); els.query.focus(); }); document.addEventListener('click', (event) => { if (!event.target.closest('.search-wrap')) els.suggestions.classList.remove('show'); });
     function loadQuickWords() {
@@ -1131,9 +1146,9 @@
         button.addEventListener('click', () => {
           if (didDrag) { didDrag = false; return; }
           els.query.value = button.textContent;
-          els.suggestions.classList.remove('show');
-          searchNow();
-          els.query.focus();
+          renderSearchPage(matchingEntries(els.query.value));
+          if (searchIsSticky()) els.query.focus();
+          showSelectedResults();
         });
         button.addEventListener('dragstart', (event) => {
           didDrag = true;
@@ -1164,7 +1179,7 @@
       });
     }
     renderQuickTags();
-    els.query.focus();
+    if (searchIsSticky()) els.query.focus();
   </script>
 </body>
 </html>
