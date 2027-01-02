@@ -83,7 +83,10 @@
     let toastTimer, imageIds = new WeakMap();
     let revision = 0, rasterJob = null, rasterTimer, liveUrl = '', collapsed = false;
     const activeProducts = () => state.multi ? state.products : state.products.slice(0,1);
-    const payload = () => ({...state, products:activeProducts(), different: state.multi && state.different});
+    const ordinaryInvoiceIncluded = () => state.autoTax && state.rateChoice === '0';
+    // 保留编辑中的手填草稿，但普票 0% 的核算和导出都不带入该金额。
+    const payload = () => ({...state, tax:ordinaryInvoiceIncluded() ? '' : state.tax,
+        products:activeProducts(), different: state.multi && state.different});
     const calc = () => window.QuoteMath.calculate(payload());
     function clearCopyNotice() {
         clearTimeout(toastTimer);
@@ -189,7 +192,12 @@
         $('warehouseBar').hidden=!state.multi; $('addProduct').hidden=!state.multi;
         $('warehouseHint').textContent=data.different?'同名仓的产品合为一段，各项木箱和运费按仓汇总，同一笔费用只填一次。不填仓名时每项单列一仓。':'整单只计一次木箱与运费。';
         all('.shared').forEach(label=>{label.hidden=data.different; label.querySelector('input').disabled=state.lalamove||data.different;});
-        $('rateBox').hidden=!state.autoTax; $('customRateWrap').hidden=state.rateChoice!=='custom'; 
+        $('rateBox').hidden=!state.autoTax; $('customRateWrap').hidden=state.rateChoice!=='custom';
+        const manualTax=document.querySelector('[data-top="tax"]');
+        const ordinary=ordinaryInvoiceIncluded();
+        if (ordinary || manualTax.disabled) manualTax.value=ordinary?'0':state.tax;
+        manualTax.disabled=ordinary;
+        $('manualTaxLabel').textContent=ordinary?'税金（含普票）':'手填税金（元）';
         const range = rangeIssue(result);
         $('scaled').hidden=Boolean(range);
         $('rangeError').hidden=!range;

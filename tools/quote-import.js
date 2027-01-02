@@ -280,6 +280,11 @@
                 prefix += compact(noteLines[count - 1]);
                 if (prefix === expectedNote) {
                     state.noteExtra = noteLines.slice(count).join('\n').trim();
+                    // 只认工具生成的标准条款，不从手写附注或零金额猜票种。
+                    if (standardNote.includes('，含普票，') && state.fees.manualTaxFee === 0) {
+                        state.includeTax = true;
+                        state.taxType = '0';
+                    }
                     matchedNote = true;
                     break;
                 }

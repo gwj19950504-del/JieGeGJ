@@ -255,8 +255,10 @@
     if (isPositiveAmount(auxiliary)) chargeRows += feeRow('辅料费', formatNumber(auxiliary), '');
     if (isPositiveAmount(tax)) chargeRows += feeRow('税金', formatNumber(tax), '');
 
+    const taxDescription = state.autoTax && state.rateChoice === '0' && !isPositiveAmount(tax)
+      ? '含普票' : taxFlag ? '含税点' : '不含税点';
     const instructions = [
-      `<span>①此报价仅主材，</span><strong class="quote-sheet__red">${taxFlag ? '含税点' : '不含税点'}，${escapeHtml(freightDescription)}；${escapeHtml(deliveryTerms)}</strong>`,
+      `<span>①此报价仅主材，</span><strong class="quote-sheet__red">${taxDescription}，${escapeHtml(freightDescription)}；${escapeHtml(deliveryTerms)}</strong>`,
       `<span>②请审核确认好订单明细（款式、数量、尺寸、颜色、金额等）；</span><strong class="quote-sheet__red">都是定制产品，付款后非质量问题不支持退换；</strong><span>（产品是手工制作粗犷型材料，拍照和实物会有色差，不同批次生产的货品可能也会有自然的纹理和色差，不属于质量问题；）</span>`,
       `<span>③运输损坏物流承担：货物到现场后，</span><strong class="quote-sheet__red">先验货（立刻全程录视频查验清点好数量、颜色、款式，查看材料是否有损坏），如发现物品因物流出现破损第一时间联系供货方，我们会与物流协商赔付</strong><span>（签收时验货，录屏）如无问题再签收。</span><strong class="quote-sheet__red">不验货直接签收后期发现的问题概不负责；</strong>`,
       `<span>④注意搬运，搬运卸货过程中要注意避免刮花，断裂等；一旦签收就默认为没有问题，我司无法追究理赔责任。</span>`,

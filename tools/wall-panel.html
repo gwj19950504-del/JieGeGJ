@@ -148,7 +148,11 @@
     .panel-editor {
       position: fixed;
       z-index: 50;
-      width: 280px;
+      width: 350px;
+      max-height: calc(100vh - 24px);
+      max-height: calc(100dvh - 24px);
+      overflow: auto;
+      overflow-wrap: anywhere;
       border: 1px solid var(--border);
       border-radius: 8px;
       background: #fffaf0;
@@ -156,13 +160,13 @@
       box-shadow: 0 18px 46px rgba(41, 35, 25, .18);
     }
 
-    .panel-editor[hidden] {
-      display: none;
+    .panel-editor[hidden], .panel-editor [hidden], #panelTools[hidden], #panelTools [hidden] {
+      display: none !important;
     }
 
     .panel-editor strong {
       display: block;
-      font-size: 13px;
+      font-size: 16px;
       margin-bottom: 8px;
     }
 
@@ -198,12 +202,36 @@
       font-weight: 700;
     }
 
-    .panel-tile {
-      cursor: pointer;
+    #drawing { user-select: none; -webkit-user-select: none; }
+    #drawing [data-wall-group] > text { pointer-events: none; }
+    #drawing .panel-tile { cursor: pointer; }
+    #panelTools {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+      align-items: center;
     }
-
-    .panel-tile.selected {
-      outline: none;
+    #panelTools span { flex: 1 1 145px; color: #62626b; font-size: 13px; line-height: 1.5; }
+    #panelTools button, #panelHoleEditor button {
+      min-width: 0;
+      padding-inline: 10px !important;
+      font-size: 14px !important;
+    }
+    #panelTools #panelMultiToggle[aria-pressed="true"] {
+      background: #e9f3ff !important;
+      color: #0057ae !important;
+      border-color: #72a9df !important;
+    }
+    #panelHoleEditor .panel-expand, #panelHoleEditor .actions {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+    #panelHoleEditor .panel-expand { margin-bottom: 12px; }
+    #panelHoleEditor .field[id] { grid-column: 1 / -1; }
+    @media (pointer: coarse), (max-width: 540px) {
+      #panelTools .mouse-tip { display: none; }
     }
 
     .toolbar {
@@ -1119,6 +1147,12 @@
       <section>
         <div class="summary" id="summary"></div>
         <div id="holeReview" role="status"></div>
+        <div id="panelTools" hidden>
+          <button id="panelMultiToggle" type="button" class="secondary" aria-pressed="false">多选板块</button>
+          <span id="panelTip">点板可选整行、整列<i class="mouse-tip" style="font-style:normal">，按住鼠标左键拖动可框选</i></span>
+          <button id="panelMultiClear" class="secondary" type="button" hidden>清空</button>
+          <button id="panelMultiEdit" type="button" hidden disabled aria-live="polite">修改 0 块</button>
+        </div>
         <div class="canvas-wrap">
           <svg id="drawing" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="板材排版图"></svg>
         </div>
@@ -1163,12 +1197,17 @@
     </main>
   </div>
 
-  <div id="panelHoleEditor" class="panel-editor" hidden>
+  <div id="panelHoleEditor" class="panel-editor" role="dialog" aria-labelledby="panelHoleTitle" hidden>
     <strong id="panelHoleTitle">单块孔位调整</strong>
+    <div class="panel-expand" id="panelExpand">
+      <button type="button" class="secondary" id="panelSelectRow">选整行</button>
+      <button type="button" class="secondary" id="panelSelectCol">选整列</button>
+    </div>
     <div class="grid">
       <div class="field">
-        <label>此块孔数</label>
+        <label for="panelHoleMode">孔数</label>
         <select id="panelHoleMode">
+          <option value="keep" hidden>保持原样</option>
           <option value="default">跟随默认</option>
           <option value="2">2 孔</option>
           <option value="4">4 孔</option>
@@ -1177,20 +1216,22 @@
         </select>
       </div>
       <div class="field">
-        <label>此块距边 mm</label>
+        <label for="panelHoleInset">距边 mm</label>
         <input id="panelHoleInset" type="number" min="0" step="1" placeholder="跟随默认">
       </div>
       <div class="field" id="panelTwoHoleDirectionField">
-        <label>2孔方向</label>
+        <label for="panelTwoHoleDirection">2孔方向</label>
         <select id="panelTwoHoleDirection">
+          <option value="keep" hidden>保持原样</option>
           <option value="default">跟随默认</option>
           <option value="horizontal">左右二孔</option>
           <option value="vertical">上下二孔</option>
         </select>
       </div>
       <div class="field" id="panelSixHoleDirectionField">
-        <label>6孔排列</label>
+        <label for="panelSixHoleDirection">6孔排列</label>
         <select id="panelSixHoleDirection">
+          <option value="keep" hidden>保持原样</option>
           <option value="default">跟随默认</option>
           <option value="horizontal">三列两排</option>
           <option value="vertical">两列三排</option>
@@ -1198,10 +1239,10 @@
       </div>
     </div>
     <div class="actions">
-      <button id="panelHoleCancel" type="button">取消</button>
+      <button id="panelHoleCancel" class="secondary" type="button">取消</button>
       <button id="panelHoleConfirm" class="primary" type="button">确定</button>
     </div>
-    <div class="mini">只修改当前选中的这一块板，不影响其它板块。</div>
+    <div class="mini" id="panelHoleHint"></div>
   </div>
 
   <script src="cement-render.js?v=20260916-3"></script>
@@ -1235,6 +1276,13 @@
       holeD: document.getElementById("holeD"),
       holeInset: document.getElementById("holeInset"),
       panelHoleEditor: document.getElementById("panelHoleEditor"),
+      panelTools: document.getElementById("panelTools"),
+      panelMultiToggle: document.getElementById("panelMultiToggle"),
+      panelMultiClear: document.getElementById("panelMultiClear"),
+      panelMultiEdit: document.getElementById("panelMultiEdit"),
+      panelTip: document.getElementById("panelTip"),
+      panelExpand: document.getElementById("panelExpand"),
+      panelHoleHint: document.getElementById("panelHoleHint"),
       panelHoleTitle: document.getElementById("panelHoleTitle"),
       panelHoleMode: document.getElementById("panelHoleMode"),
       panelHoleInset: document.getElementById("panelHoleInset"),
@@ -1266,7 +1314,11 @@
     let defaultHoleMode = "4";
     let defaultTwoHoleDirection = "horizontal";
     let defaultSixHoleDirection = 'horizontal';
-    let selectedPanel = null;
+    // Panel indices are local to one wall, and only valid until the next layout.
+    const selectedPanels = new Set();
+    let multiSelect = false;
+    let panelDrag = null;
+    let skipPanelClick = false;
     let activeWall = 0;
     let walls = [{ ...defaultWall }];
     const sharedBoardSize = { boardW: els.boardW.value, boardH: els.boardH.value };
@@ -1359,7 +1411,9 @@
     }
 
     function updatePanelTwoHoleDirectionState() {
-      const mode = els.panelHoleMode.value === "default" ? defaultHoleMode : els.panelHoleMode.value;
+      const selected = els.panelHoleMode.value;
+      const mode = selected === "default" ? defaultHoleMode
+        : selected === "keep" ? els.panelHoleMode.dataset.effective : selected;
       const isTwoHole = mode === "2";
       els.panelTwoHoleDirectionField.style.display = isTwoHole ? "" : "none";
       els.panelTwoHoleDirection.disabled = !isTwoHole;
@@ -1394,52 +1448,126 @@
       editor.style.top = `${Math.round(top)}px`;
     }
 
-    function updatePanelEditor(anchorRect = null) {
-      if (!selectedPanel || els.noHole.checked) {
-        closePanelEditor();
-        return;
+    function selectedTiles() {
+      return els.drawing.querySelectorAll(`[data-wall-group="${activeWall}"] .panel-tile`);
+    }
+
+    function syncPanelTools() {
+      els.panelMultiToggle.setAttribute("aria-pressed", String(multiSelect));
+      els.panelMultiToggle.textContent = multiSelect ? "退出多选" : "多选板块";
+      els.panelTip.hidden = multiSelect;
+      els.panelMultiEdit.hidden = els.panelMultiClear.hidden = !multiSelect;
+      els.panelMultiEdit.disabled = els.panelMultiClear.disabled = !selectedPanels.size;
+      els.panelMultiEdit.textContent = `修改 ${selectedPanels.size} 块`;
+    }
+
+    function paintSelection() {
+      els.drawing.querySelectorAll(".panel-selection").forEach(node => node.remove());
+      syncPanelTools();
+      if (!selectedPanels.size) return;
+      selectedTiles().forEach((tile, i) => {
+        if (!selectedPanels.has(i)) return;
+        const { x, y, width, height } = tile.getBBox();
+        const pad = Math.min(2, width / 5, height / 5);
+        tile.parentNode.appendChild(el("rect", {
+          class: "panel-selection",
+          x: x + pad, y: y + pad,
+          width: width - pad * 2, height: height - pad * 2,
+          fill: "#0066cc", "fill-opacity": 0.13,
+          stroke: "#0066cc", "stroke-width": 2, "stroke-dasharray": "6 3",
+          "vector-effect": "non-scaling-stroke", "pointer-events": "none",
+        }));
+      });
+    }
+
+    function clearSelection(continueSelecting = false) {
+      if (panelDrag) {
+        skipPanelClick = true;
+        panelDrag = null;
       }
-      const wall = walls[selectedPanel.wallIndex];
-      const data = layout(wall);
-      const panel = data.panels[selectedPanel.panelIndex];
-      if (!wall || !panel) {
-        selectedPanel = null;
-        closePanelEditor();
-        return;
+      closePanelEditor();
+      multiSelect = continueSelecting;
+      selectedPanels.clear();
+      paintSelection();
+    }
+
+    function updatePanelEditor() {
+      if (!selectedPanels.size || els.noHole.checked) return;
+      const wall = currentWall();
+      const { panels } = layout(wall);
+      const indices = [...selectedPanels];
+      const batch = indices.length > 1;
+      const overrides = indices.map(i => getPanelOverride(wall, panels[i]));
+      const effective = new Set(overrides.map(panelEffectiveMode));
+      els.panelHoleMode.dataset.effective = effective.size === 1 ? [...effective][0] : "";
+      els.panelHoleTitle.textContent = batch
+        ? `${wall.name} · 已选 ${indices.length} 块`
+        : `${wall.name} 第 ${indices[0] + 1} 块孔位`;
+      els.panelExpand.hidden = batch;
+      els.panelHoleHint.textContent = batch
+        ? "仅修改选中的板块。距边留空时，保留每块原来的距边。"
+        : "只修改当前选中的这一块板，不影响其它板块。";
+      els.panelHoleEditor.querySelectorAll('option[value="keep"]').forEach(option => {
+        option.disabled = option.hidden = !batch;
+      });
+      function common(key) {
+        const values = new Set(overrides.map(o => o[key] || "default"));
+        return values.size === 1 ? [...values][0] : "keep";
       }
-      const override = getPanelOverride(wall, panel);
-      els.panelHoleTitle.textContent = `${wall.name} 第 ${selectedPanel.panelIndex + 1} 块孔位`;
-      els.panelHoleMode.value = override.mode || "default";
-      els.panelHoleInset.value = override.inset ?? "";
-      els.panelTwoHoleDirection.value = override.twoHoleDirection || "default";
-      els.panelSixHoleDirection.value = override.sixHoleDirection || 'default';
+      els.panelHoleMode.value = common("mode");
+      els.panelHoleInset.value = batch ? "" : overrides[0].inset ?? "";
+      els.panelHoleInset.placeholder = batch ? "保持原样" : "跟随默认";
+      els.panelTwoHoleDirection.value = common("twoHoleDirection");
+      els.panelSixHoleDirection.value = common("sixHoleDirection");
       updatePanelTwoHoleDirectionState();
-      if (anchorRect) positionPanelEditor(anchorRect);
+      const first = selectedTiles()[indices[0]];
+      positionPanelEditor(first.getBoundingClientRect());
+    }
+
+    function expandSelection(axis) {
+      if (selectedPanels.size !== 1) return;
+      const { panels } = layout();
+      const index = [...selectedPanels][0];
+      const target = panels[index][axis];
+      panels.forEach((panel, i) => {
+        if (panel[axis] === target) selectedPanels.add(i);
+      });
+      if (selectedPanels.size === 1) {
+        showCopyNotice(axis === "row" ? "该行仅有这一块板" : "该列仅有这一块板");
+        return;
+      }
+      paintSelection();
+      updatePanelEditor();
+    }
+
+    function mergePanelOverride(previous, changes) {
+      const next = { ...previous };
+      for (const [key, value] of Object.entries(changes)) {
+        if (value === "keep") continue;
+        if (value === "default") delete next[key];
+        else next[key] = value;
+      }
+      return next;
     }
 
     function applyPanelOverride() {
-      if (!selectedPanel) return;
-      const wall = ensureWallState(walls[selectedPanel.wallIndex]);
-      const data = layout(wall);
-      const panel = data.panels[selectedPanel.panelIndex];
-      if (!panel) return;
-      const key = panelKey(panel.row, panel.col);
-      const mode = els.panelHoleMode.value;
-      const insetText = els.panelHoleInset.value.trim();
-      const inset = insetText === "" ? null : Math.max(Number(insetText), 0);
-      const twoHoleDirection = els.panelTwoHoleDirection.value;
-      const sixHoleDirection = els.panelSixHoleDirection.value;
-      if (mode === "default" && inset === null && twoHoleDirection === "default" && sixHoleDirection === 'default') {
-        delete wall.holeOverrides[key];
-      } else {
-        wall.holeOverrides[key] = {
-          mode,
-          ...(inset === null ? {} : { inset }),
-          ...(twoHoleDirection === "default" ? {} : { twoHoleDirection }),
-          ...(sixHoleDirection === 'default' ? {} : { sixHoleDirection }),
-        };
-      }
-      closePanelEditor();
+      if (!selectedPanels.size || els.noHole.checked || !els.panelHoleInset.reportValidity()) return;
+      const wall = ensureWallState(currentWall());
+      const { panels } = layout(wall);
+      const changes = {
+        mode: els.panelHoleMode.value,
+        inset: els.panelHoleInset.value === ""
+          ? (selectedPanels.size > 1 ? "keep" : "default")
+          : els.panelHoleInset.valueAsNumber,
+      };
+      if (!els.panelTwoHoleDirection.disabled) changes.twoHoleDirection = els.panelTwoHoleDirection.value;
+      if (!els.panelSixHoleDirection.disabled) changes.sixHoleDirection = els.panelSixHoleDirection.value;
+      selectedPanels.forEach(i => {
+        const key = panelKey(panels[i].row, panels[i].col);
+        const next = mergePanelOverride(wall.holeOverrides[key], changes);
+        if (Object.keys(next).length) wall.holeOverrides[key] = next;
+        else delete wall.holeOverrides[key];
+      });
       draw();
     }
 
@@ -1945,6 +2073,8 @@
     }
 
     function draw() {
+      clearSelection();
+      els.panelTools.hidden = true;
       const holeReview = document.getElementById("holeReview");
       holeReview.textContent = "";
       const currentSize = boardSizeFor(currentWall());
@@ -1963,7 +2093,6 @@
         copyRegions = [];
         els.summary.textContent = "请输入大于0的板材、原板尺寸和孔径；边距及板缝不能为负数。";
         [els.cutList, els.allCutList, els.rawSheetList].forEach(node => node.replaceChildren());
-        closePanelEditor();
         return;
       }
       const layouts = walls.map((wall) => ({ wall, data: layout(wall) }));
@@ -2108,21 +2237,6 @@
             "stroke-width": .7,
           }));
 
-          if (selectedPanel && selectedPanel.wallIndex === wallIndex && selectedPanel.panelIndex === i) {
-            g.appendChild(el("rect", {
-              class: "panel-selection",
-              x: x + 2,
-              y: y + 2,
-              width: Math.max(w - 4, 0),
-              height: Math.max(h - 4, 0),
-              fill: "none",
-              stroke: "#0066cc",
-              "stroke-width": 2,
-              "stroke-dasharray": "8 5",
-              "pointer-events": "none",
-            }));
-          }
-    
           if (w > 38 && h > 28) {
             addText(g, `${i + 1}`, x + 8, y + 9, {
               "font-size": 8,
@@ -2323,7 +2437,7 @@
       });
       if (rawPlan.error) rawRows.push(`<tr><td colspan="3">${escapeHtml(rawPlan.error)}</td></tr>`);
       els.rawSheetList.innerHTML = rawRows.join("");
-      updatePanelEditor();
+      els.panelTools.hidden = noHole || !allPanels.length;
     }
 
     function summarizeAllWalls() {
@@ -2397,13 +2511,11 @@
       const next = walls.length + 1;
       walls.push({ name: `自定义墙 ${next}`, wallW: "", wallH: "" });
       activeWall = walls.length - 1;
-      selectedPanel = null;
       refresh();
     }
 
     function resetCurrentWall() {
       walls[activeWall] = { name: `自定义墙 ${activeWall + 1}`, wallW: "", wallH: "" };
-      selectedPanel = null;
       refresh();
     }
 
@@ -2411,27 +2523,23 @@
       if (walls.length <= 1) {
         walls = [{ ...defaultWall }];
         activeWall = 0;
-        selectedPanel = null;
         refresh();
         return;
       }
       walls.splice(activeWall, 1);
       activeWall = Math.min(activeWall, walls.length - 1);
-      selectedPanel = null;
       refresh();
     }
 
     function resetAllWalls() {
       walls = [{ ...defaultWall }];
       activeWall = 0;
-      selectedPanel = null;
       refresh();
     }
 
     function loadExampleWalls() {
       walls = exampleWalls.map((wall) => ({ ...wall }));
       activeWall = 0;
-      selectedPanel = null;
       refresh();
     }
 
@@ -2459,7 +2567,6 @@
     els.wallSelect.addEventListener("change", () => {
       syncWallFromInputs();
       activeWall = Number(els.wallSelect.value);
-      selectedPanel = null;
       syncInputsFromWall();
       renderWallSelect();
       draw();
@@ -2484,33 +2591,138 @@
     els.twoHoleVertical.addEventListener("click", () => setDefaultTwoHoleDirection("vertical"));
     els.sixHoleHorizontal.addEventListener('click', () => setDefaultSixHoleDirection('horizontal'));
     els.sixHoleVertical.addEventListener('click', () => setDefaultSixHoleDirection('vertical'));
-    els.panelHoleMode.addEventListener("change", updatePanelTwoHoleDirectionState);
-    els.panelHoleCancel.addEventListener("click", () => {
-      selectedPanel = null;
+    function repositionPanelEditor() {
+      if (els.panelHoleEditor.hidden) return;
+      const tile = selectedTiles()[selectedPanels.values().next().value];
+      if (tile) positionPanelEditor(tile.getBoundingClientRect());
+    }
+
+    function choosePanels(wallIndex, indices, toggle) {
+      if (els.noHole.checked || !indices.length) return;
+      if (wallIndex !== activeWall) {
+        if (multiSelect && selectedPanels.size) {
+          showCopyNotice("每次只选一面墙，请先清空已选板块。");
+          return;
+        }
+        activeWall = wallIndex;
+        syncInputsFromWall();
+        renderWallSelect();
+      }
       closePanelEditor();
-      draw();
+      if (!multiSelect) selectedPanels.clear();
+      indices.forEach(i => {
+        if (multiSelect && toggle && selectedPanels.has(i)) selectedPanels.delete(i);
+        else selectedPanels.add(i);
+      });
+      paintSelection();
+      if (!multiSelect) updatePanelEditor();
+    }
+
+    function panelIntersects(rect, start, end) {
+      // A vertical/horizontal drag is valid, but merely touching a shared edge isn't.
+      return Math.min(start.x, end.x) < rect.x + rect.width && Math.max(start.x, end.x) > rect.x
+        && Math.min(start.y, end.y) < rect.y + rect.height && Math.max(start.y, end.y) > rect.y;
+    }
+
+    function panelPoint(group, event) {
+      return new DOMPoint(event.clientX, event.clientY).matrixTransform(group.getScreenCTM().inverse());
+    }
+
+    function cancelPanelDrag() {
+      if (!panelDrag) return;
+      panelDrag.box?.remove();
+      panelDrag = null;
+      skipPanelClick = true;
+    }
+
+    // Touch stays native: one-finger scrolling never starts a rectangle.
+    els.drawing.addEventListener("pointerdown", event => {
+      skipPanelClick = false;
+      const tile = event.target.closest(".panel-tile");
+      if (!tile || els.noHole.checked || event.pointerType !== "mouse" || event.button !== 0) return;
+      const group = tile.parentNode;
+      panelDrag = {
+        group, pointerId: event.pointerId, start: panelPoint(group, event),
+        x: event.clientX, y: event.clientY,
+      };
+      tile.setPointerCapture(event.pointerId);
     });
+
+    function movePanelDrag(event) {
+      const drag = panelDrag;
+      if (!drag || drag.pointerId !== event.pointerId) return;
+      if (!drag.box) {
+        if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 4) return;
+        closePanelEditor();
+        drag.box = el("rect", {
+          class: "panel-selection panel-marquee", "pointer-events": "none",
+          stroke: "#0066cc", "stroke-width": 1.5, "vector-effect": "non-scaling-stroke",
+          fill: "#0066cc", "fill-opacity": 0.16,
+        });
+        drag.group.appendChild(drag.box);
+      }
+      const point = panelPoint(drag.group, event);
+      drag.box.setAttribute("x", Math.min(point.x, drag.start.x));
+      drag.box.setAttribute("y", Math.min(point.y, drag.start.y));
+      drag.box.setAttribute("width", Math.max(1, Math.abs(point.x - drag.start.x)));
+      drag.box.setAttribute("height", Math.max(1, Math.abs(point.y - drag.start.y)));
+      return point;
+    }
+
+    els.drawing.addEventListener("pointermove", movePanelDrag);
+    els.drawing.addEventListener("pointerup", event => {
+      if (panelDrag?.pointerId !== event.pointerId) return;
+      const drag = panelDrag;
+      const end = movePanelDrag(event);
+      panelDrag = null;
+      if (!end) return;
+      skipPanelClick = true;
+      drag.box.remove();
+      const indices = [];
+      drag.group.querySelectorAll(".panel-tile").forEach((tile, i) => {
+        if (panelIntersects(tile.getBBox(), drag.start, end)) indices.push(i);
+      });
+      choosePanels(Number(drag.group.dataset.wallGroup), indices, false);
+    });
+    els.drawing.addEventListener("pointercancel", cancelPanelDrag);
+    els.drawing.addEventListener("lostpointercapture", cancelPanelDrag);
+    window.addEventListener("blur", cancelPanelDrag);
+    window.addEventListener("resize", repositionPanelEditor);
+    document.addEventListener("keydown", event => {
+      if (event.key === "Escape") clearSelection();
+    });
+    els.panelMultiToggle.addEventListener("click", () => {
+      if (multiSelect) clearSelection();
+      else {
+        closePanelEditor();
+        multiSelect = true;
+        syncPanelTools();
+      }
+    });
+    els.panelMultiClear.addEventListener("click", () => clearSelection(true));
+    els.panelMultiEdit.addEventListener("click", updatePanelEditor);
+    document.getElementById("panelSelectRow").addEventListener("click", () => expandSelection("row"));
+    document.getElementById("panelSelectCol").addEventListener("click", () => expandSelection("col"));
+    els.panelHoleMode.addEventListener("change", () => {
+      updatePanelTwoHoleDirectionState();
+      repositionPanelEditor();
+    });
+    els.panelHoleCancel.addEventListener("click", () => clearSelection());
     els.panelHoleConfirm.addEventListener("click", applyPanelOverride);
     els.exportSvg.addEventListener("click", exportSvg);
     els.exportPng.addEventListener("click", exportPng);
-    els.drawing.addEventListener("click", (event) => {
-      const button = event.target.closest && event.target.closest(".copy-wall-button");
+    els.drawing.addEventListener("click", event => {
+      if (skipPanelClick) {
+        skipPanelClick = false;
+        return;
+      }
+      const button = event.target.closest(".copy-wall-button");
       if (button) {
         copyWallImage(Number(button.dataset.wallIndex));
         return;
       }
-      const tile = event.target.closest && event.target.closest(".panel-tile");
-      if (!tile) return;
-      selectedPanel = {
-        wallIndex: Number(tile.dataset.wallIndex),
-        panelIndex: Number(tile.dataset.panelIndex),
-      };
-      activeWall = selectedPanel.wallIndex;
-      const tileRect = tile.getBoundingClientRect();
-      syncInputsFromWall();
-      renderWallSelect();
-      draw();
-      updatePanelEditor(tileRect);
+      const tile = event.target.closest(".panel-tile");
+      if (tile) choosePanels(Number(tile.dataset.wallIndex), [Number(tile.dataset.panelIndex)], true);
     });
     els.drawing.addEventListener("keydown", (event) => {
       const button = event.target.closest && event.target.closest(".copy-wall-button");

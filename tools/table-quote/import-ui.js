@@ -65,6 +65,9 @@
             if (rows.filter(row => row.some(cell => String(cell).replace(/\s/g,'') === '产品报价单')).length > 1)
                 throw Error('发现多张报价单，请一次只粘贴一张完整报价。');
             const candidate = QuoteTableParser.parse(rows, images);
+            if (isImage && !Number(candidate.state.tax)) {
+                warnings = [...warnings, '图片未列税金金额，无法据此判断是否含普票。原单如注明含普票，请在还原后选择普票 0%。'];
+            }
             const lettering=Object.values(sourceArt);
             if(lettering.length===candidate.state.products.length)candidate.state.products.forEach((product,index)=>{product.labelArt={...lettering[index]};});
             return reviewCandidate(candidate, warnings);

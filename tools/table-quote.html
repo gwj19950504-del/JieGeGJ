@@ -2,7 +2,7 @@
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light"><title>表格报价 · 杰哥工具</title>
 <link rel="icon" href="data:,"><link rel="stylesheet" href="apple-ui.css?v=20261229-3">
-<link rel="stylesheet" href="table-quote/editor-live.css?v=20261222-2">
+<link rel="stylesheet" href="table-quote/editor-live.css?v=20270102-1">
 <!-- The isolated PNG renderer copies this same customer sheet style. -->
 <style>
 .quote-original-lettering{max-width:100%;max-height:3.3em;object-fit:contain;vertical-align:middle}
@@ -307,8 +307,20 @@
 <section class="card"><div class="section-head"><h2><small>03</small> 费用与税金</h2><label class="check"><input type="checkbox" data-top="lalamove">货拉拉到付（不用木箱）</label></div>
 <div class="g4"><label class="shared">木箱费（元）<input type="number" min="0" step="any" data-top="box"></label><label class="shared">运费（元）<input type="number" min="0" step="any" data-top="freight" placeholder="不填或为 0 表示到付"></label>
 <label>加工费（元）<input type="number" min="0" step="any" data-top="processing"></label><label>辅料费（元）<input type="number" min="0" step="any" data-top="auxiliary"></label>
-<label>手填税金（元）<input type="number" min="0" step="any" data-top="tax" placeholder="正数优先于自动计税"></label>
-<div class="taxfield"><label class="check"><input type="checkbox" data-top="autoTax">按税率自动计税</label><div id="rateBox" hidden><label class="sr" for="rateChoice">税率</label><select id="rateChoice"><option value="10">10%</option><option value="3">3%</option><option value="custom">自定义</option></select><label id="customRateWrap" hidden>税率（%）<input type="number" min="0" max="100" step="any" data-top="rate"></label></div></div>
+<label><span id="manualTaxLabel">手填税金（元）</span><input type="number" min="0" step="any" data-top="tax" placeholder="正数优先于自动计税"></label>
+<div class="taxfield">
+  <label class="check"><input type="checkbox" data-top="autoTax">按税率自动计税</label>
+  <div id="rateBox" hidden>
+    <label class="sr" for="rateChoice">税率</label>
+    <select id="rateChoice">
+      <option value="10">专票 10%</option>
+      <option value="3">普票 3%</option>
+      <option value="0">普票 0%</option>
+      <option value="custom">自定义</option>
+    </select>
+    <label id="customRateWrap" hidden>自定义税率（%）<input type="number" min="0" max="100" step="any" data-top="rate"></label>
+  </div>
+</div>
 <label class="span2">整单备注 <small>选填，不替换固定注意事项</small><textarea data-top="extraNote" rows="2"></textarea></label></div></section>
 <div class="totalbar"><div><small>报价合计</small><strong id="totalValue">—</strong></div><div class="totalsub" id="totalDetail"></div></div>
 </div>
@@ -333,15 +345,15 @@
 <label id="restoreAckWrap" hidden><input id="restoreAck" type="checkbox"> 我已核对提示和原单，接受上面显示的金额</label></div></div>
 <div class="restore-actions"><small>仅在本机识别，不上传报价单。</small><button type="button" id="restoreApply" class="primary" disabled>还原并修改数量</button></div></dialog>
 <script src="table-quote/core.js?v=20261127-1"></script>
-<script src="table-quote/sheet.js?v=20261127-1"></script>
+<script src="table-quote/sheet.js?v=20270102-1"></script>
 <script src="table-quote/html2canvas.min.js?v=20261127-1"></script>
 <script src="table-quote/quote-sheet-png.js?v=20261127-2"></script>
-<script src="table-quote/picture.js?v=20261127-2"></script>
+<script src="table-quote/picture.js?v=20270102-1"></script>
 <script src="table-quote/grid.js?v=20261127-1"></script>
 <script src="table-quote/read-cells.js?v=20261127-1"></script>
 <script src="table-quote/table-parser.js?v=20261127-1"></script>
-<script src="table-quote/import-ui.js?v=20261221-2"></script>
+<script src="table-quote/import-ui.js?v=20270102-1"></script>
 <script src="product-data.js?v=20261222-2"></script>
 <script src="zhejiang-order-aliases.js?v=20261110-1"></script>
-<script src="table-quote/app.js?v=20261230-3"></script>
+<script src="table-quote/app.js?v=20270102-1"></script>
 </body></html>

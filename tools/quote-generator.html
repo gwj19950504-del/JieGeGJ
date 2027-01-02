@@ -520,6 +520,10 @@
       gap: 8px;
     }
 
+    #taxBox .radio-group {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
     .radio-pill {
       position: relative;
     }
@@ -1593,7 +1597,7 @@
           <div id="singleProductFields">
             <div class="field product-suggest-field">
             <label for="product">产品</label>
-            <input id="product" value="" placeholder="例如：白锈鎏金板">
+            <input id="product" value="" placeholder="例如：白锈鎏金板" autocomplete="off" autocorrect="off" spellcheck="false">
             <div id="productSuggestions" class="quote-suggestions hidden"></div>
             </div>
 
@@ -1601,10 +1605,6 @@
             <label for="quickSpec">快捷规格</label>
             <select id="quickSpec">
               <option value="">请选择或手动填写</option>
-              <option>硬质-1220*2440*6mm</option>
-              <option selected>硬质-1220*3050*6mm</option>
-              <option>软质-1200*2440*2~3mm</option>
-              <option>软质-1200*3000*2~3mm</option>
             </select>
             </div>
 
@@ -1713,6 +1713,7 @@
             <div class="field">
               <label for="manualTaxFee" title="手填金额优先计入">税金（元）</label>
               <input id="manualTaxFee" type="number" min="0" step="1" value="0" placeholder="手填金额优先">
+              <span id="ordinaryInvoiceHint" class="hint hidden">0 元 · 含普票，不另计税金</span>
             </div>
           </div>
 
@@ -1723,7 +1724,7 @@
             </div>
             <div class="inline">
               <input id="includeTax" type="checkbox">
-              <label for="includeTax">按税率自动计税（手填税金优先）</label>
+              <label for="includeTax">按税率自动计税<span id="manualTaxHint">（手填税金优先）</span></label>
             </div>
           </div>
 
@@ -1742,8 +1743,12 @@
                 <input name="taxType" type="radio" value="custom">
                 <span>自定义</span>
               </label>
+              <label class="radio-pill">
+                <input name="taxType" type="radio" value="0">
+                <span>普票 0%</span>
+              </label>
             </div>
-            <div class="field" style="margin-top: 10px;">
+            <div id="customTaxField" class="field hidden" style="margin-top: 10px;">
               <label for="customTax">自定义税率（%）</label>
               <input id="customTax" type="number" min="0" step="0.01" value="10">
             </div>
@@ -1897,7 +1902,7 @@
   <script src="zhejiang-order-aliases.js?v=20261110-1"></script>
   <script src="best-rates.js?v=20261008-1"></script>
   <script src="freight-gold-core.js?v=20261030-1"></script>
-  <script src="quote-import.js?v=20261229-1"></script>
+  <script src="quote-import.js?v=20270102-1"></script>
   <script>
     const els = {
       multiMode: document.querySelector("#multiMode"),
@@ -1968,6 +1973,8 @@
     const historyKey = "jiege.quote.history.v1";
     const productData = window.JieGeProductData;
     const liujinSpecOptions = productData.liujinSpecs.filter((item) => item.value !== "hard-600").map((item) => item.label);
+    // 通用尺寸仅供报价选用，不作为鎏金板运费识别依据。
+    const quoteSpecOptions = [...liujinSpecOptions, "1200*600mm", "1200*2400mm", "1200*3000mm"];
     const ningboProductCatalog = productData.groupedNingboCatalog();
     const ningboProductVariantsCatalog = productData.ningboProductCatalog;
     let currentQuoteTotal = 0;
@@ -2125,7 +2132,7 @@
 
     function syncProductQuickSpecs({ applyFirstSpec = false } = {}) {
       const product = findNingboProduct(els.product.value);
-      const specs = product ? ningboSpecsForProduct(product) : liujinSpecOptions;
+      const specs = product ? ningboSpecsForProduct(product) : quoteSpecOptions;
       const shouldShow = product || els.product.value.includes("鎏金板");
       const currentSpec = els.spec.value.trim();
       const shouldAutoPickOnlySpec = product && !singleSpecTouched && specs.length === 1 && currentSpec !== specs[0];
@@ -2200,9 +2207,13 @@
       return Number(checked.value) / 100;
     }
 
-    function buildNote(hasTax, hasFreight, hasAccessories = false, mixed = false) {
+    function ordinaryInvoiceIncluded() {
+      return els.includeTax.checked && getCheckedValue("taxType") === "0";
+    }
+
+    function buildNote(hasTax, hasFreight, hasAccessories = false, mixed = false, ordinary = false) {
       const material = hasAccessories ? "此报价包含主材及所列辅料" : "此报价仅是主材，不含辅料";
-      const taxText = hasTax ? "含税金" : "不含税金";
+      const taxText = ordinary ? "含普票" : hasTax ? "含税金" : "不含税金";
       const freight = mixed ? "部分运费已含；仅标注到付的仓需另付运费"
         : hasFreight ? "含运费" : "不含运费；运费到付";
       const payment = hasFreight ? "" : "付运费";
@@ -2211,11 +2222,12 @@
 
     function standardQuoteNotes() {
       const notes = [];
-      for (const tax of [false, true]) {
+      for (const [tax, ordinary] of [[false, false], [true, false], [true, true]]) {
         for (const accessories of [false, true]) {
-          notes.push(buildNote(tax, false, accessories), buildNote(tax, true, accessories),
-            buildNote(tax, true, accessories, true));
+          notes.push(buildNote(tax, false, accessories, false, ordinary), buildNote(tax, true, accessories, false, ordinary),
+            buildNote(tax, true, accessories, true, ordinary));
         }
+        if (ordinary) continue;
         // Older generated notes repeated the freight status and always mentioned payment.
         notes.push(buildNote(tax, false).replace("不含运费；运费到付", "含运费；运费已含"));
       }
@@ -2237,7 +2249,7 @@
     function readExtraFees(baseAmount, includeTax) {
       const processingFee = money(els.processingFee.value);
       const accessoryFee = money(els.accessoryFee.value);
-      const manualTaxFee = money(els.manualTaxFee.value);
+      const manualTaxFee = ordinaryInvoiceIncluded() ? 0 : money(els.manualTaxFee.value);
       const taxBase = baseAmount + processingFee + accessoryFee;
       const autoTaxFee = includeTax ? sanSheSiRu(taxBase * getTaxRate()) : 0;
       const taxFee = manualTaxFee > 0 ? manualTaxFee : autoTaxFee;
@@ -2265,7 +2277,7 @@
             <div class="product-card-title">产品${index}</div>
             <button class="small-button remove-product" type="button">删除</button>
           </div>
-          <div class="field"><label>产品</label><input class="multi-product" value="${index === 1 ? "白锈鎏金板" : "钨酒鎏金板"}" placeholder="例如：白锈鎏金板"></div>
+          <div class="field"><label>产品</label><input class="multi-product" value="${index === 1 ? "白锈鎏金板" : "钨酒鎏金板"}" placeholder="例如：白锈鎏金板" autocomplete="off" autocorrect="off" spellcheck="false"></div>
           <div class="field multi-quick-spec-field"><label>快捷规格</label><select class="multi-quick-spec" aria-label="产品${index}快捷规格"><option value="">请选择或手动填写</option></select></div>
           <div class="field"><label>规格</label><input class="multi-spec" value="硬质-1220*3050*6mm" placeholder="例如：硬质-1220*3050*6mm"><div class="warning multi-spec-tip"></div></div>
           <div class="grid-2 product-price-fields">
@@ -2392,7 +2404,7 @@
 
     function syncMultiQuickSpec(card) {
         const product = findNingboProduct(card.querySelector('.multi-product').value);
-        const options = product ? ningboSpecsForProduct(product) : liujinSpecOptions;
+        const options = product ? ningboSpecsForProduct(product) : quoteSpecOptions;
         const select = card.querySelector('.multi-quick-spec');
         const optionsKey = JSON.stringify(options);
         if (select.dataset.optionsKey !== optionsKey) {
@@ -2571,6 +2583,12 @@
     function updateModeUi() {
       const multi = els.multiMode.checked;
       els.taxBox.hidden = !els.includeTax.checked;
+      const ordinary = ordinaryInvoiceIncluded();
+      document.querySelector("#customTaxField").classList.toggle("hidden", getCheckedValue("taxType") !== "custom");
+      document.querySelector("#manualTaxHint").classList.toggle("hidden", ordinary);
+      els.manualTaxFee.disabled = ordinary;
+      els.manualTaxFee.classList.toggle("hidden", ordinary);
+      document.querySelector("#ordinaryInvoiceHint").classList.toggle("hidden", !ordinary);
       els.singleProductFields.classList.toggle("hidden", multi);
       els.singleFeeInputs.classList.toggle("hidden", multi);
       els.includeFreightRow.classList.toggle("hidden", multi);
@@ -2684,7 +2702,7 @@
 
     function currentQuoteNote(hasTax, hasFreight, hasAccessories, mixed) {
         return document.querySelector('#replaceDefaultNote').checked
-            ? els.noteExtra.value.trim() : buildNote(hasTax, hasFreight, hasAccessories, mixed);
+            ? els.noteExtra.value.trim() : buildNote(hasTax, hasFreight, hasAccessories, mixed, ordinaryInvoiceIncluded());
     }
 
     function quoteBoxFeeLine(amount, number = '') {
@@ -2977,7 +2995,8 @@
         }
         if (result.state.lalamove) lines.push('货拉拉：不用木箱，运费到付');
         const { processingFee, accessoryFee, manualTaxFee } = result.state.fees;
-        lines.push(`加工费${processingFee}元；辅料费${accessoryFee}元；税金${manualTaxFee}元（手填）`);
+        const taxInfo = result.state.includeTax && result.state.taxType === '0' ? '含普票（0%）' : `税金${manualTaxFee}元（手填）`;
+        lines.push(`加工费${processingFee}元；辅料费${accessoryFee}元；${taxInfo}`);
         lines.push(`原文总计：${result.sourceTotal === null ? '未识别' : result.sourceTotal + '元'}；重新计算：${result.computedTotal}元`);
         lines.push(result.state.replaceDefaultNote ? '备注：完整保留原文，替代默认备注'
             : `备注：默认备注随金额更新${result.state.noteExtra ? '＋保留额外备注' : ''}`);
@@ -3212,7 +3231,7 @@
     });
     addProduct(emptyQuoteProduct());
     addProduct(emptyQuoteProduct());
-    syncQuickSpec();
+    syncProductQuickSpecs();
     render();
   </script>
 </body>

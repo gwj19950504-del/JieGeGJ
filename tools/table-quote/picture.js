@@ -18,6 +18,7 @@
         return {...pick(data,textFields), different:Boolean(different), lalamove:Boolean(data.lalamove),
             processing:String(result.processing), auxiliary:String(result.auxiliary),
             tax:autoTax ? '' : String(result.tax || ''), autoTax, rate:autoTax ? String(data.rate) : '',
+            ...(autoTax && data.rateChoice === '0' ? {ordinaryInvoice:true} : {}),
             box:different ? '' : String(result.box), freight:different ? '' : String(result.freight || ''),
             total:result.total, products:data.products.map(product => ({...pick(product,productFields),
                 warehouse:different ? String(product.warehouse || '') : '',
@@ -80,6 +81,8 @@
         const state={...pick(raw,[...textFields,...fees]), different:raw.different, multi:raw.products.length>1,
             lalamove:raw.lalamove,autoTax:raw.autoTax,rateChoice:raw.autoTax && !['3','10'].includes(raw.rate)?'custom':raw.rate || '10',products:[]};
         if(!state.autoTax)state.rate='10';
+        // 无标记的旧图里，0 仍是自定义税率，不推断为普票。
+        if(raw.ordinaryInvoice === true && raw.autoTax && raw.rate === '0' && !Number(raw.tax)) state.rateChoice='0';
         for(const product of raw.products) {
             if(!product || !['area','piece'].includes(product.mode) || ![...productFields,'warehouse','box','freight'].every(key=>safeText(product[key])) ||
                 !validThickness(product.thickness) || !['width','height','qty','original','price','box','freight'].every(key=>numeric(product[key])) ||
